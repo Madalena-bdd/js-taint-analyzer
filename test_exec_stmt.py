@@ -1,0 +1,223 @@
+import unittest
+
+import esprima
+
+from eval_stmt import exec_stmt
+from multilabel import MultiLabel
+from multilabelling import MultiLabelling
+# Correr:  python -m unittest test_exec_stmt -v
+
+
+# ----- ajudas para os testes -----
+
+class FakePolicy:
+    # policy falsa só para os testes (a verdadeira é da Madalena B.)
+    # igual à do test_eval_expr.py, mas com sinks_matching e is_implicit
+
+    def __init__(self, patterns):
+        self.patterns = patterns
+
+    def pattern_names(self):
+        return list(self.patterns)
+
+    def sources_matching(self, full_name):
+        return self._match("sources", full_name)
+
+    def sanitizers_matching(self, full_name):
+        return self._match("sanitizers", full_name)
+
+    def sinks_matching(self, full_name):
+        # devolve {padrao: [(nome, args)]}, com args = None se forem todos
+        out = {}
+        for p, d in self.patterns.items():
+            found = []
+            for s in d.get("sinks", []):
+                if isinstance(s, str):
+                    name, args = s, None
+                else:
+                    name, args = s["name"], s["args"]
+                if self._contains(full_name, name):
+                    found.append((name, args))
+            if found:
+                out[p] = found
+        return out
+
+    def is_implicit(self, padrao):
+        return self.patterns[padrao].get("implicit") == "yes"
+
+    def _match(self, kind, full_name):
+        out = {}
+        for p, d in self.patterns.items():
+            names = [n for n in d.get(kind, []) if self._contains(full_name, n)]
+            if names:
+                out[p] = names
+        return out
+
+    @staticmethod
+    def _contains(full_name, name):
+        a, b = full_name.split("."), name.split(".")
+        return any(a[i:i + len(b)] == b for i in range(len(a) - len(b) + 1))
+
+
+class FakeVulns:
+    # só guarda numa lista o que lhe mandam registar
+
+    def __init__(self):
+        self.registos = []
+
+    def add(self, padrao, fonte, sink, fluxo):
+        self.registos.append((padrao, fonte, sink, fluxo))
+
+
+def policy_ab():
+    return FakePolicy({
+        "A": {"sources": ["a"], "sanitizers": ["clean"], "sinks": ["out"]},
+        "B": {"sources": ["b"], "sanitizers": ["clean2"], "sinks": ["out"]},
+    })
+
+
+def policy_so_a():
+    return FakePolicy({"A": {"sources": ["a"], "sanitizers": [], "sinks": ["out"]}})
+
+
+def policy_implicito():
+    # o A quer fluxos implícitos, o B não
+    return FakePolicy({
+        "A": {"sources": ["a"], "sanitizers": [], "sinks": ["out"], "implicit": "yes"},
+        "B": {"sources": ["b"], "sanitizers": [], "sinks": ["out"], "implicit": "no"},
+    })
+
+
+def analisa(codigo, policy=None, mlg=None):
+    # faz o parse do js e corre o exec_stmt; devolve o estado final e as vulns
+    arvore = esprima.parseScript(codigo, loc=True).toDict()
+    vulns = FakeVulns()
+    estado = exec_stmt(arvore, policy or policy_ab(), mlg or MultiLabelling(),
+                       vulns, MultiLabel())
+    return estado, vulns
+
+
+def fontes(estado, variavel, padrao):
+    # fontes (nome, linha) que a variável tem nesse padrão
+    return set(estado.get(variavel).labels[padrao].sources)
+
+
+LIMPO = (False, frozenset())       # fluxo explícito e sem sanitizadores
+IMPLICITO = (True, frozenset())    # fluxo implícito e sem sanitizadores
+
+
+# ----- atribuições -----
+
+class TestAtribuicao(unittest.TestCase):
+    def test_variavel_fica_com_a_fonte(self):
+        estado, _ = analisa("x = a;")
+        self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
+
+    def test_literal_fica_limpo(self):
+        estado, _ = analisa("x = 1;")
+        self.assertEqual(estado.get("x").labels, {})
+
+    def test_atribuicao_substitui_a_etiqueta_antiga(self):
+        estado, _ = analisa("x = a;\nx = 1;")
+        self.assertEqual(estado.get("x").labels, {})
+
+    def test_mais_igual_junta_a_antiga(self):
+        estado, _ = analisa("x = a;\nx += b;")
+        self.assertEqual(fontes(estado, "x", "A"), {("a", 1), ("b", 2)})
+
+
+# ----- ordem -----
+
+class TestOrdem(unittest.TestCase):
+    def test_a_etiqueta_passa_de_instrucao_em_instrucao(self):
+        estado, _ = analisa("x = a;\ny = x;")
+        self.assertEqual(fontes(estado, "y", "A"), {("a", 1)})
+
+    def test_sink_antes_da_atribuicao_nao_ve_a_fonte(self):
+        # o out = x vem antes do x = a, por isso a fonte é o próprio x
+        _, vulns = analisa("out = x;\nx = a;", policy=policy_so_a())
+        self.assertEqual(vulns.registos, [("A", ("x", 1), ("out", 1), LIMPO)])
+
+
+# ----- sinks que são variáveis -----
+
+class TestSink(unittest.TestCase):
+    def test_atribuir_a_um_sink_regista_o_fluxo(self):
+        _, vulns = analisa("x = a;\nout = x;", policy=policy_so_a())
+        self.assertEqual(vulns.registos, [("A", ("a", 1), ("out", 2), LIMPO)])
+
+    def test_atribuir_algo_limpo_a_um_sink_nao_regista_nada(self):
+        _, vulns = analisa("out = 1;", policy=policy_so_a())
+        self.assertEqual(vulns.registos, [])
+
+
+# ----- blocos e expressões -----
+
+class TestBlocoEExpressao(unittest.TestCase):
+    def test_bloco_com_chavetas(self):
+        estado, _ = analisa("{ x = a; }")
+        self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
+
+    def test_expressao_sem_atribuicao_nao_muda_o_estado(self):
+        estado, _ = analisa("a + b;")
+        self.assertEqual(estado.map, {})
+
+    def test_nao_altera_o_estado_recebido(self):
+        mlg = MultiLabelling()
+        analisa("x = a;", mlg=mlg)
+        self.assertIsNone(mlg.get("x"))
+
+
+# ----- if -----
+
+class TestIf(unittest.TestCase):
+    def test_if_com_else_junta_os_dois_ramos(self):
+        estado, _ = analisa("if (c) { x = a; } else { x = b; }")
+        self.assertEqual(fontes(estado, "x", "A"), {("a", 1), ("b", 1)})
+
+    def test_if_sem_else_mantem_o_valor_de_antes(self):
+        # se o if não correr, o x continua com o a
+        estado, _ = analisa("x = a;\nif (c) { x = 1; }")
+        self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
+
+    def test_if_sem_chavetas(self):
+        estado, _ = analisa("if (c) x = a;")
+        self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
+
+    def test_os_ramos_partem_do_mesmo_estado(self):
+        # no else, o x = a do outro ramo não aconteceu
+        estado, _ = analisa("if (c) { x = a; } else { y = x; }")
+        self.assertEqual(fontes(estado, "y", "A"), {("x", 1)})
+
+    def test_nao_altera_o_estado_recebido(self):
+        mlg = MultiLabelling()
+        analisa("if (c) { x = a; }", mlg=mlg)
+        self.assertIsNone(mlg.get("x"))
+
+
+# ----- fluxos implícitos -----
+
+class TestImplicito(unittest.TestCase):
+    def test_atribuicao_dentro_do_if_depende_da_condicao(self):
+        estado, _ = analisa("if (c) { x = 1; }", policy=policy_implicito())
+        self.assertEqual(estado.get("x").labels["A"].sources, {("c", 1): {IMPLICITO}})
+
+    def test_padrao_sem_implicit_nao_ve_a_condicao(self):
+        estado, _ = analisa("if (c) { x = 1; }", policy=policy_implicito())
+        self.assertNotIn("B", estado.get("x").labels)
+
+    def test_if_dentro_de_if_junta_as_condicoes(self):
+        estado, _ = analisa("if (c) { if (d) { x = 1; } }", policy=policy_implicito())
+        self.assertEqual(fontes(estado, "x", "A"), {("c", 1), ("d", 1)})
+
+    def test_sink_dentro_do_if(self):
+        _, vulns = analisa("if (c) { out = 1; }", policy=policy_implicito())
+        self.assertEqual(vulns.registos, [("A", ("c", 1), ("out", 1), IMPLICITO)])
+
+    def test_sink_depois_do_if_ja_nao_depende_da_condicao(self):
+        _, vulns = analisa("if (c) { y = 1; }\nout = 2;", policy=policy_implicito())
+        self.assertEqual(vulns.registos, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
