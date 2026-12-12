@@ -23,6 +23,8 @@ def exec_stmt(node, policy, mlg, vulns, pc):
         return _expression(node, policy, mlg, vulns, pc)
     if kind == "IfStatement":
         return _if(node, policy, mlg, vulns, pc)
+    if kind == "WhileStatement":
+        return _while(node, policy, mlg, vulns, pc)
     raise NotImplementedError(f"instrução ainda não tratada: {kind}")
 
 
@@ -96,7 +98,7 @@ def _nome_do_alvo(alvo):
     if alvo["type"] == "Identifier":
         return alvo["name"]
     if alvo["type"] == "MemberExpression" and not alvo["computed"]:
-        from member import full_name              # i06 da Madalena B. (nome do ficheiro a combinar)
+        from member import full_name              # i06 da Madalena B.
         return full_name(alvo)
     raise NotImplementedError(f"alvo de atribuição ainda não tratado: {alvo['type']}")
 
@@ -112,3 +114,36 @@ def _verifica_sink(nome, linha, valor, policy, vulns):
             for fonte, fluxos in label.sources.items():
                 for fluxo in fluxos:
                     vulns.add(padrao, fonte, (sink_nome, linha), fluxo)
+
+
+def _while(node, policy, mlg, vulns, pc):
+    """while (node["test"]) node["body"].
+    Repete a análise do corpo até o estado deixar de mudar (ponto fixo).
+    O estado final inclui o caso de o corpo não correr nenhuma vez."""
+    estado = mlg.copy()
+    while True:
+        teste = eval_expr(node["test"], policy, estado, vulns, pc)
+        pc_dentro = pc.combine(_pc_implicito(teste, policy))
+
+        estado_corpo = exec_stmt(node["body"], policy, estado, vulns, pc_dentro)
+        proximo = estado.combine(estado_corpo)     # junta: 0 voltas ou mais
+
+        if _estados_iguais(estado, proximo):        # já não muda: ponto fixo
+            return proximo
+        estado = proximo
+
+
+def _estados_iguais(a, b):
+    """True se os dois MultiLabelling têm as mesmas variáveis com as mesmas
+    etiquetas. Usado para saber quando o while estabilizou."""
+    if set(a.map) != set(b.map):
+        return False
+    for nome in a.map:
+        labels_a = a.get(nome).labels
+        labels_b = b.get(nome).labels
+        if set(labels_a) != set(labels_b):        # os mesmos padrões?
+            return False
+        for padrao in labels_a:
+            if labels_a[padrao].sources != labels_b[padrao].sources:
+                return False
+    return True
