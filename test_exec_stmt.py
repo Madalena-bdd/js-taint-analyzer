@@ -219,5 +219,40 @@ class TestImplicito(unittest.TestCase):
         self.assertEqual(vulns.registos, [])
 
 
+# ----- while -----
+
+class TestWhile(unittest.TestCase):
+    def test_corpo_que_contamina_variavel(self):
+        estado, _ = analisa("while (c) { x = a; }")
+        self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
+
+    def test_fluxo_que_so_aparece_na_segunda_volta(self):
+        # na 1.a volta y está limpo; na 2.a já tem o a que o corpo lhe pôs
+        _, vulns = analisa("while (c) { out = y;\ny = a; }", policy=policy_so_a())
+        self.assertIn(("A", ("a", 2), ("out", 1), LIMPO), vulns.registos)
+
+    def test_zero_iteracoes_mantem_o_estado_de_antes(self):
+        # x vem de antes do while; se o corpo não correr, continua lá
+        estado, _ = analisa("x = a;\nwhile (c) { x = b; }")
+        self.assertEqual(fontes(estado, "x", "A"), {("a", 1), ("b", 2)})
+
+    def test_nao_altera_o_estado_recebido(self):
+        mlg = MultiLabelling()
+        analisa("while (c) { x = a; }", mlg=mlg)
+        self.assertIsNone(mlg.get("x"))
+
+
+# ----- while implícito -----
+
+class TestWhileImplicito(unittest.TestCase):
+    def test_atribuicao_no_corpo_depende_da_condicao(self):
+        estado, _ = analisa("while (c) { x = 1; }", policy=policy_implicito())
+        self.assertEqual(fontes(estado, "x", "A"), {("c", 1)})
+
+    def test_padrao_sem_implicit_nao_ve_a_condicao(self):
+        estado, _ = analisa("while (c) { x = 1; }", policy=policy_implicito())
+        self.assertNotIn("B", estado.get("x").labels)
+
+
 if __name__ == "__main__":
     unittest.main()
