@@ -6,7 +6,7 @@
 
 import os
 import sys
-
+import esprima
 
 def output_path(slice_path):
     """Caminho do ficheiro de saída para um slice: ./output/<slice>.output.json"""
@@ -20,3 +20,9 @@ def parse_args(argv):
     if len(argv) != 3:
         sys.exit("uso: python3 js_analyser.py <slice>.js <patterns>.json")
     return (argv[1], argv[2])
+
+def parse_slice(caminho):
+    """Lê o slice JavaScript e devolve a AST (dicionário) do esprima, com as linhas."""
+    with open(caminho) as f:        # abre o ficheiro e fecha-o sozinho no fim
+        codigo = f.read()           # o texto todo do ficheiro
+    return esprima.parseScript(codigo, loc=True).toDict()

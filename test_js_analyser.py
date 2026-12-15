@@ -1,6 +1,8 @@
 import unittest
 
-from js_analyser import output_path, parse_args
+from js_analyser import output_path, parse_args, parse_slice
+import os
+import tempfile
 
 
 class TestOutputPath(unittest.TestCase):
@@ -27,6 +29,22 @@ class TestParseArgs(unittest.TestCase):
         with self.assertRaises(SystemExit):
             parse_args(["js_analyser.py", "a.js", "p.json", "x"])
 
+class TestParseSlice(unittest.TestCase):
+    def test_devolve_a_ast_do_slice(self):
+        with tempfile.TemporaryDirectory() as pasta:   # pasta temporária, apagada no fim
+            caminho = os.path.join(pasta, "s.js")
+            with open(caminho, "w") as f:
+                f.write("x = a;\ny = x;")
+            ast = parse_slice(caminho)
+        self.assertEqual(ast["type"], "Program")
+        self.assertEqual(len(ast["body"]), 2)
 
+    def test_a_ast_tem_as_linhas(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = os.path.join(pasta, "s.js")
+            with open(caminho, "w") as f:
+                f.write("x = a;\ny = x;")
+            ast = parse_slice(caminho)
+        self.assertEqual(ast["body"][1]["loc"]["start"]["line"], 2)
 if __name__ == "__main__":
     unittest.main()
