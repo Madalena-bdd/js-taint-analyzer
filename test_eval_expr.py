@@ -166,7 +166,7 @@ class TestBinary(unittest.TestCase):
 def logical(op, left, right, line=1):
     return {"type": "LogicalExpression", "operator": op, "left": left,
             "right": right, "loc": loc(line)}
-            
+
 # ---------- LogicalExpression ----------
 class TestLogical(unittest.TestCase):
     def test_junta_as_etiquetas_dos_dois_lados(self):
@@ -176,6 +176,18 @@ class TestLogical(unittest.TestCase):
     def test_dois_literais_nao_tem_fontes(self):
         self.assertEqual(run(logical("&&", lit(1), lit(2))).labels, {})
 
+def conditional(test, consequent, alternate, line=1):
+    return {"type": "ConditionalExpression", "test": test,
+            "consequent": consequent, "alternate": alternate, "loc": loc(line)}
 
+# ---------- ConditionalExpression ----------
+class TestConditional(unittest.TestCase):
+    def test_junta_os_dois_valores(self):
+        r = run(conditional(lit(1), ident("u", 1), ident("v", 2)))
+        self.assertEqual(set(r.labels["A"].sources), {("u", 1), ("v", 2)})
+
+    def test_dois_literais_nao_tem_fontes(self):
+        self.assertEqual(run(conditional(lit(1), lit(2), lit(3))).labels, {})
+        
 if __name__ == "__main__":
     unittest.main()

@@ -24,6 +24,8 @@ def eval_expr(node, policy, mlg, vulns, pc):
         return _unary(node, policy, mlg, vulns, pc)
     if kind in ("BinaryExpression", "LogicalExpression"):
         return _binary(node, policy, mlg, vulns, pc)
+    if kind == "ConditionalExpression":
+        return _conditional(node, policy, mlg, vulns, pc)
     raise NotImplementedError(f"expressão ainda não tratada: {kind}")
 
 
@@ -65,3 +67,9 @@ def _binary(node, policy, mlg, vulns, pc):
     right = eval_expr(node["right"], policy, mlg, vulns, pc)
     return MultiLabel.combine(left, right)
 
+def _conditional(node, policy, mlg, vulns, pc):
+    """c ? a : b: junta as etiquetas dos dois valores possíveis (node["consequent"] e node["alternate"]).
+    A condição fica para a parte implícita."""
+    left = eval_expr(node["consequent"], policy, mlg, vulns, pc)
+    right = eval_expr(node["alternate"], policy, mlg, vulns, pc)
+    return MultiLabel.combine(left, right)
