@@ -1,0 +1,32 @@
+import unittest
+
+from js_analyser import output_path, parse_args
+
+
+class TestOutputPath(unittest.TestCase):
+    def test_usa_o_nome_do_slice_na_pasta_output(self):
+        self.assertEqual(output_path("foo/slice_1.js"), "./output/slice_1.output.json")
+
+    def test_slice_na_pasta_atual(self):
+        self.assertEqual(output_path("slice_2.js"), "./output/slice_2.output.json")
+
+    def test_nome_com_pontos(self):
+        self.assertEqual(output_path("a/b/my.slice.js"), "./output/my.slice.output.json")
+
+
+class TestParseArgs(unittest.TestCase):
+    def test_dois_argumentos(self):
+        self.assertEqual(parse_args(["js_analyser.py", "a.js", "p.json"]),
+                         ("a.js", "p.json"))
+
+    def test_poucos_argumentos(self):
+        with self.assertRaises(SystemExit):
+            parse_args(["js_analyser.py", "a.js"])
+
+    def test_demasiados_argumentos(self):
+        with self.assertRaises(SystemExit):
+            parse_args(["js_analyser.py", "a.js", "p.json", "x"])
+
+
+if __name__ == "__main__":
+    unittest.main()
