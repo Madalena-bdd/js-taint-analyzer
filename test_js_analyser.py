@@ -1,6 +1,6 @@
 import unittest
 
-from js_analyser import output_path, parse_args, parse_slice
+from js_analyser import output_path, parse_args, parse_slice, write_output
 import os
 import tempfile
 import json

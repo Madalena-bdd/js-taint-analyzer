@@ -4,8 +4,10 @@
     escreve ./output/<slice>.output.json
 """
 
+import json
 import os
 import sys
+
 import esprima
 
 def output_path(slice_path):
@@ -29,4 +31,6 @@ def parse_slice(caminho):
 
 def write_output(resultado, caminho):
     """Escreve a lista de vulnerabilidades em JSON, criando a pasta se não existir."""
-    pass
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, "w") as f:
+        json.dump(resultado, f, indent=2)
