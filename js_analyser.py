@@ -26,3 +26,7 @@ def parse_slice(caminho):
     with open(caminho) as f:        # abre o ficheiro e fecha-o sozinho no fim
         codigo = f.read()           # o texto todo do ficheiro
     return esprima.parseScript(codigo, loc=True).toDict()
+
+def write_output(resultado, caminho):
+    """Escreve a lista de vulnerabilidades em JSON, criando a pasta se não existir."""
+    pass

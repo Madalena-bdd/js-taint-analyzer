@@ -3,6 +3,7 @@ import unittest
 from js_analyser import output_path, parse_args, parse_slice
 import os
 import tempfile
+import json
 
 
 class TestOutputPath(unittest.TestCase):
@@ -29,6 +30,7 @@ class TestParseArgs(unittest.TestCase):
         with self.assertRaises(SystemExit):
             parse_args(["js_analyser.py", "a.js", "p.json", "x"])
 
+
 class TestParseSlice(unittest.TestCase):
     def test_devolve_a_ast_do_slice(self):
         with tempfile.TemporaryDirectory() as pasta:   # pasta temporária, apagada no fim
@@ -46,5 +48,19 @@ class TestParseSlice(unittest.TestCase):
                 f.write("x = a;\ny = x;")
             ast = parse_slice(caminho)
         self.assertEqual(ast["body"][1]["loc"]["start"]["line"], 2)
+
+
+class TestWriteOutput(unittest.TestCase):
+    def test_escreve_o_json_e_cria_a_pasta(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = os.path.join(pasta, "output", "s.output.json")  # a pasta output ainda não existe
+            resultado = [{"vulnerability": "X_1", "source": ["a", 1],
+                          "sink": ["out", 2], "flows": [["explicit", []]]}]
+            write_output(resultado, caminho)
+            with open(caminho) as f:
+                lido = json.load(f)
+        self.assertEqual(lido, resultado)
+
+
 if __name__ == "__main__":
     unittest.main()
