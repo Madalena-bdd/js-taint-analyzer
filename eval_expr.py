@@ -22,7 +22,7 @@ def eval_expr(node, policy, mlg, vulns, pc):
         return _identifier(node, policy, mlg)
     if kind == "UnaryExpression":
         return _unary(node, policy, mlg, vulns, pc)
-    if kind == "BinaryExpression":
+    if kind in ("BinaryExpression", "LogicalExpression"):
         return _binary(node, policy, mlg, vulns, pc)
     raise NotImplementedError(f"expressão ainda não tratada: {kind}")
 
@@ -64,3 +64,4 @@ def _binary(node, policy, mlg, vulns, pc):
     left = eval_expr(node["left"], policy, mlg, vulns, pc)
     right = eval_expr(node["right"], policy, mlg, vulns, pc)
     return MultiLabel.combine(left, right)
+
