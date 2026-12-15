@@ -65,6 +65,9 @@ class FakePolicy:
         a, b = full_name.split("."), name.split(".")
         return any(a[i:i + len(b)] == b for i in range(len(a) - len(b) + 1))
 
+    def is_implicit(self, pattern):
+        return self.patterns[pattern].get("implicit", False)
+
 
 def policy_ab():
     return FakePolicy({
@@ -180,6 +183,12 @@ def conditional(test, consequent, alternate, line=1):
     return {"type": "ConditionalExpression", "test": test,
             "consequent": consequent, "alternate": alternate, "loc": loc(line)}
 
+def policy_implicito():
+    return FakePolicy({
+        "A": {"sources": ["a"], "sanitizers": [], "sinks": [], "implicit": True},
+        "B": {"sources": ["b"], "sanitizers": [], "sinks": [], "implicit": False},
+    })
+
 # ---------- ConditionalExpression ----------
 class TestConditional(unittest.TestCase):
     def test_junta_os_dois_valores(self):
@@ -188,6 +197,17 @@ class TestConditional(unittest.TestCase):
 
     def test_dois_literais_nao_tem_fontes(self):
         self.assertEqual(run(conditional(lit(1), lit(2), lit(3))).labels, {})
-        
+    
+    def test_condicao_entra_como_fluxo_implicito_so_no_padrao_implicit(self):
+        r = run(conditional(ident("c", 1), lit(1), lit(2)), policy=policy_implicito())
+        self.assertEqual(r.labels["A"].sources, {("c", 1): {(True, frozenset())}})
+        self.assertNotIn("B", r.labels)
+
+    def test_valores_continuam_explicitos(self):
+        r = run(conditional(ident("c", 1), ident("u", 2), lit(0)), policy=policy_implicito())
+        self.assertEqual(r.labels["A"].sources[("u", 2)], FLUXO_INICIAL)
+        self.assertEqual(r.labels["A"].sources[("c", 1)], {(True, frozenset())})
+    
+
 if __name__ == "__main__":
     unittest.main()

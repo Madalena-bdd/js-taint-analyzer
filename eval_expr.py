@@ -70,6 +70,10 @@ def _binary(node, policy, mlg, vulns, pc):
 def _conditional(node, policy, mlg, vulns, pc):
     """c ? a : b: junta as etiquetas dos dois valores possíveis (node["consequent"] e node["alternate"]).
     A condição fica para a parte implícita."""
+    from eval_stmt import _pc_implicito
     left = eval_expr(node["consequent"], policy, mlg, vulns, pc)
     right = eval_expr(node["alternate"], policy, mlg, vulns, pc)
-    return MultiLabel.combine(left, right)
+    test = eval_expr(node["test"], policy, mlg, vulns, pc)
+    implicito = _pc_implicito(test, policy)
+    valores = MultiLabel.combine(left, right)
+    return MultiLabel.combine(implicito, valores)
