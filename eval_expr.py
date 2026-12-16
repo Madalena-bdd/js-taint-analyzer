@@ -26,6 +26,8 @@ def eval_expr(node, policy, mlg, vulns, pc):
         return _binary(node, policy, mlg, vulns, pc)
     if kind == "ConditionalExpression":
         return _conditional(node, policy, mlg, vulns, pc)
+    if kind == "CallExpression":
+        return _call(node, policy, mlg, vulns, pc)
     raise NotImplementedError(f"expressão ainda não tratada: {kind}")
 
 
@@ -67,6 +69,7 @@ def _binary(node, policy, mlg, vulns, pc):
     right = eval_expr(node["right"], policy, mlg, vulns, pc)
     return MultiLabel.combine(left, right)
 
+
 def _conditional(node, policy, mlg, vulns, pc):
     """c ? a : b: junta as etiquetas dos dois valores possíveis (node["consequent"] e node["alternate"]).
     A condição fica para a parte implícita."""
@@ -77,3 +80,65 @@ def _conditional(node, policy, mlg, vulns, pc):
     implicito = _pc_implicito(test, policy)
     valores = MultiLabel.combine(left, right)
     return MultiLabel.combine(implicito, valores)
+
+
+def _call(node, policy, mlg, vulns, pc):
+    """f(a, b) ou obj.m(a, b) (node["callee"] e node["arguments"]).
+    - o resultado junta as etiquetas dos argumentos e, se for método, do objeto
+    - se a função é sink, verifica os argumentos sensíveis (+ pc)
+    - se a função é sanitizador, marca o resultado como sanitizado"""
+    callee = node["callee"]
+    nome = _nome_callee(callee)
+    linha = callee["loc"]["start"]["line"]
+
+    # 1. etiqueta de cada argumento
+    args = [eval_expr(a, policy, mlg, vulns, pc) for a in node["arguments"]]
+
+    # 2. resultado: junta todos os argumentos e o objeto (se for método)
+    resultado = MultiLabel()
+    for etiqueta in args:
+        resultado = resultado.combine(etiqueta)
+    if callee["type"] == "MemberExpression":
+        objeto = eval_expr(callee["object"], policy, mlg, vulns, pc)
+        resultado = resultado.combine(objeto)
+
+    # 3. se for sink, regista os fluxos que chegam aos argumentos sensíveis (+ pc)
+    _verifica_sink(nome, linha, args, pc, policy, vulns)
+
+    # 4. se for sanitizador, marca o resultado
+    for padrao, nomes in policy.sanitizers_matching(nome).items():
+        for n in nomes:
+            resultado = resultado.add_sanitizer([padrao], n, linha)
+
+    return resultado
+
+
+def _nome_callee(callee):
+    """O nome completo da função chamada: "alert" ou "document.write"."""
+    if callee["type"] == "Identifier":
+        return callee["name"]
+    if callee["type"] == "MemberExpression" and not callee["computed"]:
+        from member import full_name              # i06 da Madalena B.
+        return full_name(callee)
+    raise NotImplementedError(f"callee ainda não tratado: {callee['type']}")
+
+
+def _verifica_sink(nome, linha, args, pc, policy, vulns):
+    """Se `nome` é sink de algum padrão, junta as etiquetas dos argumentos
+    sensíveis com o pc e regista os fluxos ilegais."""
+    for padrao, sinks in policy.sinks_matching(nome).items():
+        for sink_nome, posicoes in sinks:
+            if posicoes is None:                  # todos os argumentos são sensíveis
+                sensiveis = args
+            else:
+                sensiveis = [args[i] for i in posicoes if i < len(args)]
+            valor = MultiLabel()
+            for etiqueta in sensiveis:
+                valor = valor.combine(etiqueta)
+            valor = valor.combine(pc)             # sink dentro de if/while sujo = implícito
+            label = valor.labels.get(padrao)
+            if label is None:
+                continue
+            for fonte, fluxos in label.sources.items():
+                for fluxo in fluxos:
+                    vulns.add(padrao, fonte, (sink_nome, linha), fluxo)
