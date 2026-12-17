@@ -85,6 +85,7 @@ def _conditional(node, policy, mlg, vulns, pc):
 def _call(node, policy, mlg, vulns, pc):
     """f(a, b) ou obj.m(a, b) (node["callee"] e node["arguments"]).
     - o resultado junta as etiquetas dos argumentos e, se for método, do objeto
+    - se a função é fonte (ex.: fs.readFile), o resultado vem dela
     - se a função é sink, verifica os argumentos sensíveis (+ pc)
     - se a função é sanitizador, marca o resultado como sanitizado"""
     callee = node["callee"]
@@ -102,10 +103,15 @@ def _call(node, policy, mlg, vulns, pc):
         objeto = eval_expr(callee["object"], policy, mlg, vulns, pc)
         resultado = resultado.combine(objeto)
 
-    # 3. se for sink, regista os fluxos que chegam aos argumentos sensíveis (+ pc)
+    # 3. se a própria função é uma fonte (ex.: fs.readFile), o resultado vem dela
+    for padrao, nomes in policy.sources_matching(nome).items():
+        for n in nomes:
+            resultado.add_source([padrao], n, linha)
+
+    # 4. se for sink, regista os fluxos que chegam aos argumentos sensíveis (+ pc)
     _verifica_sink(nome, linha, args, pc, policy, vulns)
 
-    # 4. se for sanitizador, marca o resultado
+    # 5. se for sanitizador, marca o resultado
     for padrao, nomes in policy.sanitizers_matching(nome).items():
         for n in nomes:
             resultado = resultado.add_sanitizer([padrao], n, linha)
