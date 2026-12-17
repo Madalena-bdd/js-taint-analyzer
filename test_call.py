@@ -153,5 +153,19 @@ class TestCallImplicito(unittest.TestCase):
         self.assertEqual(vulns.registos, [("A", ("c", 1), ("alert", 2), IMPLICITO)])
 
 
+class TestCallFonte(unittest.TestCase):
+    def test_funcao_fonte_suja_o_resultado(self):
+        # c() é uma fonte: o resultado fica contaminado e chega ao sink e
+        pol = FakePolicy({"A": {"sources": ["c"], "sanitizers": [], "sinks": ["e"]}})
+        _, vulns = analisa("b = c();\ne(b);", pol)
+        self.assertEqual(vulns.registos, [("A", ("c", 1), ("e", 2), LIMPO)])
+
+    def test_funcao_desconhecida_nao_e_fonte(self):
+        # decodeURIComponent não está nos sources: não contamina (decisão #4)
+        pol = FakePolicy({"A": {"sources": ["c"], "sanitizers": [], "sinks": ["e"]}})
+        _, vulns = analisa("b = decodeURIComponent(1);\ne(b);", pol)
+        self.assertEqual(vulns.registos, [])
+        
+
 if __name__ == "__main__":
     unittest.main()
