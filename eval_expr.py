@@ -117,8 +117,11 @@ def _call(node, policy, mlg, vulns, pc):
     # 4. se for sink, regista os fluxos que chegam aos argumentos sensíveis (+ pc)
     _verifica_sink(nome, linha, args, pc, policy, vulns)
 
-    # 5. se for sanitizador, marca o resultado
-    for padrao, nomes in policy.sanitizers_matching(nome).items():
+    # 5. se for sanitizador, marca o resultado (o pc também passa pelo sanitizador)
+    sanitizadores = policy.sanitizers_matching(nome)
+    if sanitizadores:
+        resultado = resultado.combine(pc)
+    for padrao, nomes in sanitizadores.items():
         for n in nomes:
             resultado = resultado.add_sanitizer([padrao], n, linha)
 
