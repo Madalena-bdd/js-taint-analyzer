@@ -90,5 +90,55 @@ class TestCombine(unittest.TestCase):
         self.assertEqual(set(m2.get("x").labels["A"].sources), {("b", 2)})
 
 
+def estado_talvez():
+    """Estado depois de: if (g) { d = ...; }  (um ramo atribui d, o outro não)."""
+    com = MultiLabelling()
+    com.set("d", ml("A", "a", 1))
+    sem = MultiLabelling()
+    return com.combine(sem)
+
+
+class TestPodeNaoEstarInstanciada(unittest.TestCase):
+    def test_variavel_nunca_atribuida(self):
+        self.assertTrue(MultiLabelling().may_be_uninstantiated("d"))
+
+    def test_depois_de_set_ja_nao(self):
+        mlg = MultiLabelling()
+        mlg.set("d", ml("A", "a", 1))
+        self.assertFalse(mlg.may_be_uninstantiated("d"))
+
+    def test_combine_com_ramo_onde_nao_foi_atribuida(self):
+        com = MultiLabelling()
+        com.set("d", ml("A", "a", 1))
+        sem = MultiLabelling()
+        self.assertTrue(com.combine(sem).may_be_uninstantiated("d"))
+        self.assertTrue(sem.combine(com).may_be_uninstantiated("d"))
+
+    def test_combine_com_atribuicao_nos_dois_ramos(self):
+        m1 = MultiLabelling()
+        m1.set("d", ml("A", "a", 1))
+        m2 = MultiLabelling()
+        m2.set("d", ml("A", "b", 2))
+        self.assertFalse(m1.combine(m2).may_be_uninstantiated("d"))
+
+    def test_a_marca_sobrevive_a_outro_combine(self):
+        outro = MultiLabelling()
+        outro.set("d", ml("A", "c", 3))
+        self.assertTrue(estado_talvez().combine(outro).may_be_uninstantiated("d"))
+
+    def test_set_tira_a_marca(self):
+        r = estado_talvez()
+        r.set("d", ml("A", "z", 9))
+        self.assertFalse(r.may_be_uninstantiated("d"))
+
+    def test_copy_mantem_a_marca(self):
+        self.assertTrue(estado_talvez().copy().may_be_uninstantiated("d"))
+    
+    def test_a_marca_e_so_da_variavel_certa(self):
+        r = estado_talvez()                 # d pode não estar instanciada
+        r.set("x", ml("A", "a", 1))         # x foi atribuída com certeza
+        self.assertFalse(r.may_be_uninstantiated("x"))
+
+
 if __name__ == "__main__":
     unittest.main()

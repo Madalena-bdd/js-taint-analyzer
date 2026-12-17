@@ -52,9 +52,14 @@ def _identifier(node, policy, mlg):
     matches = policy.sources_matching(name)      # {padrão: [nomes do padrão que casaram]}
     if atual is not None:
         ml = atual.copy()
-        for p, nomes in matches.items():
+        for p, nomes in matches.items():               # 1.º: fontes que casam
             for n in nomes:
                 ml.add_source([p], n, line)
+        if mlg.may_be_uninstantiated(name):           # 2.º: talvez não instanciada
+            for p in policy.pattern_names():
+                nomes = matches.get(p) or [name]
+                for n in nomes:
+                    ml.add_source([p], n, line)
         return ml                      # a etiqueta que a variável já tem
     ml = MultiLabel()
     for p in policy.pattern_names():             # em TODOS os padrões
