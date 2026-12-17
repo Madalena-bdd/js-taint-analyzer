@@ -38,7 +38,9 @@ def _literal(node):
 
 def _identifier(node, policy, mlg):
     """Uma variável.
-    - Já foi atribuída: devolve uma CÓPIA da etiqueta que tem (mesmo que vazia).
+    - Já foi atribuída: devolve uma CÓPIA da etiqueta que tem (mesmo que vazia),
+      mais a fonte de cada padrão em que o NOME casa com um source (a linha é a
+      da leitura). Ler um nome que é fonte conta sempre como ler uma fonte.
     - Nunca foi atribuída: é uma fonte por defeito, em TODOS os padrões.
       Para cada padrão, se o nome casa com fontes desse padrão, regista-se
       cada uma pelo nome do padrão; senão, pelo nome completo da variável.
@@ -47,10 +49,14 @@ def _identifier(node, policy, mlg):
     name = node["name"]
     line = node["loc"]["start"]["line"]
     atual = mlg.get(name)                        # None se a variável nunca foi atribuída
-    if atual is not None:
-        return atual.copy()                      # a etiqueta que a variável já tem
-    ml = MultiLabel()
     matches = policy.sources_matching(name)      # {padrão: [nomes do padrão que casaram]}
+    if atual is not None:
+        ml = atual.copy()
+        for p, nomes in matches.items():
+            for n in nomes:
+                ml.add_source([p], n, line)
+        return ml                      # a etiqueta que a variável já tem
+    ml = MultiLabel()
     for p in policy.pattern_names():             # em TODOS os padrões
         nomes = matches.get(p) or [name]
         for n in nomes:

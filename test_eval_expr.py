@@ -133,6 +133,20 @@ class TestIdentifier(unittest.TestCase):
         r = run(ident("w"), policy=FakePolicy({}))
         self.assertEqual(r.labels, {})
 
+    def test_variavel_atribuida_cujo_nome_e_fonte_continua_a_ser_fonte(self):
+        mlg = MultiLabelling()
+        mlg.set("a", MultiLabel())               # a = "";  (etiqueta vazia)
+        r = run(ident("a", line=4), mlg=mlg)     # lê a na linha 4
+        self.assertEqual(r.labels["A"].sources, {("a", 4): FLUXO_INICIAL})
+        self.assertNotIn("B", r.labels)
+
+    def test_mantem_a_etiqueta_guardada_e_junta_a_fonte(self):
+        mlg = MultiLabelling()
+        m = MultiLabel()
+        m.add_source(["A"], "z", 1)
+        mlg.set("a", m)
+        r = run(ident("a", line=4), mlg=mlg)
+        self.assertEqual(set(r.labels["A"].sources), {("z", 1), ("a", 4)})
 
 # ---------- UnaryExpression ----------
 class TestUnary(unittest.TestCase):
