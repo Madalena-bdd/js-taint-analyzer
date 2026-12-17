@@ -147,6 +147,23 @@ class TestIdentifier(unittest.TestCase):
         mlg.set("a", m)
         r = run(ident("a", line=4), mlg=mlg)
         self.assertEqual(set(r.labels["A"].sources), {("z", 1), ("a", 4)})
+    
+    def test_variavel_so_atribuida_num_ramo_tambem_e_fonte(self):
+        mlg = MultiLabelling()
+        mlg.set("d", MultiLabel())                  # d = "";  só num ramo
+        mlg = mlg.combine(MultiLabelling())         # o outro ramo não atribui d
+        r = run(ident("d", line=2), mlg=mlg)        # e(d);
+        for p in ("A", "B"):
+            self.assertEqual(r.labels[p].sources, {("d", 2): FLUXO_INICIAL})
+
+    def test_mantem_tambem_a_etiqueta_guardada(self):
+        a = MultiLabelling()
+        m = MultiLabel()
+        m.add_source(["A"], "z", 1)
+        a.set("d", m)
+        mlg = a.combine(MultiLabelling())
+        r = run(ident("d", line=2), mlg=mlg)
+        self.assertEqual(set(r.labels["A"].sources), {("z", 1), ("d", 2)})
 
 # ---------- UnaryExpression ----------
 class TestUnary(unittest.TestCase):
