@@ -165,7 +165,20 @@ class TestCallFonte(unittest.TestCase):
         pol = FakePolicy({"A": {"sources": ["c"], "sanitizers": [], "sinks": ["e"]}})
         _, vulns = analisa("b = decodeURIComponent(1);\ne(b);", pol)
         self.assertEqual(vulns.registos, [])
-        
+
+
+# ----- Sanitizador dentro de região implícita cobre o pc -----
+
+class TestCallSanitizadorImplicito(unittest.TestCase):
+    def test_sanitizador_sob_pc_sujo_cobre_o_implicito(self):
+        # dentro de if (b), x = s(c): o s deve sanitizar também o implícito de b
+        pol = FakePolicy({"A": {"sources": ["b", "c"], "sanitizers": ["s"],
+                                "sinks": ["out"], "implicit": "yes"}})
+        _, vulns = analisa("if (b) {\nx = s(c);\nout = x;\n}", pol)
+        regs = set(vulns.registos)
+        self.assertIn(("A", ("b", 1), ("out", 3), (True, frozenset({("s", 2)}))), regs)
+        self.assertIn(("A", ("c", 2), ("out", 3), (False, frozenset({("s", 2)}))), regs)
+        self.assertIn(("A", ("b", 1), ("out", 3), (True, frozenset())), regs)      
 
 if __name__ == "__main__":
     unittest.main()
