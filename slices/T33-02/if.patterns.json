@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "BRANCH",
+    "sources": ["a", "b"],
+    "sanitizers": [],
+    "sinks": ["out"],
+    "implicit": "no"
+  }
+]

@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "XSS",
+    "sources": ["document.URL"],
+    "sanitizers": ["DOMPurify.sanitize"],
+    "sinks": ["document.write"],
+    "implicit": "no"
+  }
+]

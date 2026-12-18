@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "IMPL",
+    "sources": ["c"],
+    "sanitizers": [],
+    "sinks": ["out"],
+    "implicit": "yes"
+  }
+]

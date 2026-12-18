@@ -1,0 +1,14 @@
+[
+  {
+    "vulnerability": "ORDER_1",
+    "source": ["a", 2],
+    "sink": ["out", 3],
+    "flows": [["explicit", []]]
+  },
+  {
+    "vulnerability": "ORDER_2",
+    "source": ["x", 1],
+    "sink": ["out", 1],
+    "flows": [["explicit", []]]
+  }
+]
