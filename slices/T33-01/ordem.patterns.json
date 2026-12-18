@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "ORDER",
+    "sources": ["a"],
+    "sanitizers": [],
+    "sinks": ["out"],
+    "implicit": "no"
+  }
+]

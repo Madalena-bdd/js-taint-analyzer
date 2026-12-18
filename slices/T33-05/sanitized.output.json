@@ -1,0 +1,8 @@
+[
+  {
+    "vulnerability": "XSS_1",
+    "source": ["document.URL", 1],
+    "sink": ["document.write", 3],
+    "flows": [["explicit", [["DOMPurify.sanitize", 2]]]]
+  }
+]

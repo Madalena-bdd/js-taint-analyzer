@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "LOOP",
+    "sources": ["a"],
+    "sanitizers": [],
+    "sinks": ["out"],
+    "implicit": "no"
+  }
+]

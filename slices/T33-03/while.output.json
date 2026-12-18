@@ -1,0 +1,14 @@
+[
+  {
+    "vulnerability": "LOOP_1",
+    "source": ["y", 2],
+    "sink": ["out", 2],
+    "flows": [["explicit", []]]
+  },
+  {
+    "vulnerability": "LOOP_2",
+    "source": ["a", 3],
+    "sink": ["out", 2],
+    "flows": [["explicit", []]]
+  }
+]

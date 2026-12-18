@@ -1,0 +1,14 @@
+[
+  {
+    "vulnerability": "BRANCH_1",
+    "source": ["a", 2],
+    "sink": ["out", 6],
+    "flows": [["explicit", []]]
+  },
+  {
+    "vulnerability": "BRANCH_2",
+    "source": ["b", 4],
+    "sink": ["out", 6],
+    "flows": [["explicit", []]]
+  }
+]

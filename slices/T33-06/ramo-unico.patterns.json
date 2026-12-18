@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "P",
+    "sources": ["c", "f"],
+    "sanitizers": [],
+    "sinks": ["sink"],
+    "implicit": "yes"
+  }
+]
