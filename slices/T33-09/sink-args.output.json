@@ -1,0 +1,8 @@
+[
+  {
+    "vulnerability": "P_1",
+    "source": ["b", 1],
+    "sink": ["setAttr", 1],
+    "flows": [["explicit", []]]
+  }
+]
