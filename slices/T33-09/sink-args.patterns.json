@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "P",
+    "sources": ["a", "b"],
+    "sanitizers": [],
+    "sinks": [{"name": "setAttr", "args": [1]}],
+    "implicit": "no"
+  }
+]
