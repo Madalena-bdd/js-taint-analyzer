@@ -1,17 +1,6 @@
-import sys
-import types
 import unittest
 
 import esprima
-
-# member.py (da Madalena B.) ainda não existe: member de mentira para os testes.
-_member = types.ModuleType("member")
-def _full_name(node):
-    if node["type"] == "Identifier":
-        return node["name"]
-    return _full_name(node["object"]) + "." + node["property"]["name"]
-_member.full_name = _full_name
-sys.modules["member"] = _member
 
 from eval_stmt import exec_stmt
 from multilabel import MultiLabel
