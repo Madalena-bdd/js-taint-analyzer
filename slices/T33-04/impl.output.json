@@ -4,5 +4,11 @@
     "source": ["c", 1],
     "sink": ["out", 4],
     "flows": [["implicit", []]]
+  },
+  {
+    "vulnerability": "IMPL_2",
+    "source": ["x", 4],
+    "sink": ["out", 4],
+    "flows": [["explicit", []]]
   }
 ]

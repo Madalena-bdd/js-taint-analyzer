@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "DO_WHILE",
+    "sources": ["getInput", "again"],
+    "sanitizers": [],
+    "sinks": ["send"],
+    "implicit": "yes"
+  }
+]

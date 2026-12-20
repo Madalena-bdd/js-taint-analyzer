@@ -1,0 +1,14 @@
+[
+  {
+    "vulnerability": "DO_WHILE_1",
+    "source": ["again", 4],
+    "sink": ["send", 5],
+    "flows": [["implicit", []]]
+  },
+  {
+    "vulnerability": "DO_WHILE_2",
+    "source": ["getInput", 1],
+    "sink": ["send", 5],
+    "flows": [["explicit", []]]
+  }
+]
