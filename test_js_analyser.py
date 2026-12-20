@@ -1,6 +1,6 @@
 import unittest
 
-from js_analyser import output_path, parse_args, parse_slice, write_output
+from js_analyser import output_path, parse_args, parse_slice, write_output, main 
 import os
 import tempfile
 import json
@@ -61,6 +61,31 @@ class TestWriteOutput(unittest.TestCase):
                 lido = json.load(f)
         self.assertEqual(lido, resultado)
 
+class TestMain(unittest.TestCase):
+    def test_fluxo_simples_de_ponta_a_ponta(self):
+        antes = os.getcwd()
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho_slice = os.path.join(pasta, "s.js")
+            caminho_padroes = os.path.join(pasta, "p.json")
+            with open(caminho_slice, "w") as f:
+                f.write("a = b();\ne(a);\n")
+            with open(caminho_padroes, "w") as f:
+                json.dump([{"vulnerability": "A", "sources": ["b"],
+                            "sanitizers": [], "sinks": ["e"],
+                            "implicit": "no"}], f)
+            os.chdir(pasta)                       # a saída vai para ./output
+            try:
+                main(["js_analyser.py", caminho_slice, caminho_padroes])
+            finally:
+                os.chdir(antes)                   # volta sempre à pasta de antes
+            with open(os.path.join(pasta, "output", "s.output.json")) as f:
+                saida = json.load(f)
+        self.assertEqual(saida, [{
+            "vulnerability": "A_1",
+            "source": ["b", 1],
+            "sink": ["e", 2],
+            "flows": [["explicit", []]],
+        }])
 
 if __name__ == "__main__":
     unittest.main()
