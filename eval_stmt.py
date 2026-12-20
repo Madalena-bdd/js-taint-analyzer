@@ -25,6 +25,10 @@ def exec_stmt(node, policy, mlg, vulns, pc):
         return _if(node, policy, mlg, vulns, pc)
     if kind == "WhileStatement":
         return _while(node, policy, mlg, vulns, pc)
+    if kind == "DoWhileStatement":
+        return _do_while(node, policy, mlg, vulns, pc)
+    if kind == "ForStatement":
+        return _for(node, policy, mlg, vulns, pc)
     raise NotImplementedError(f"instrução ainda não tratada: {kind}")
 
 
@@ -147,3 +151,30 @@ def _estados_iguais(a, b):
             if labels_a[padrao].sources != labels_b[padrao].sources:
                 return False
     return True
+
+
+def _do_while(node, policy, mlg, vulns, pc):
+    """do { body } while (test): o corpo corre uma vez, depois é um while."""
+    estado = exec_stmt(node["body"], policy, mlg, vulns, pc)   
+    return _while(node, policy, estado, vulns, pc)           
+
+
+def _instrucao(expr):
+    """Mete uma expressão dentro de um ExpressionStatement."""
+    return {"type": "ExpressionStatement", "expression": expr, "loc": expr["loc"]}
+
+
+def _for(node, policy, mlg, vulns, pc):
+    """for (init; test; update) corpo: o mesmo que init; while (test) { corpo; update }."""
+    estado = mlg.copy()
+    if node.get("init") is not None:
+        estado = exec_stmt(_instrucao(node["init"]), policy, estado, vulns, pc)
+
+    corpo = [node["body"]]
+    if node.get("update") is not None:
+        corpo.append(_instrucao(node["update"]))
+    bloco = {"type": "BlockStatement", "body": corpo}
+
+    teste = node.get("test") or {"type": "Literal", "value": True, "loc": node["loc"]}
+    while_equivalente = {"type": "WhileStatement", "test": teste, "body": bloco}
+    return _while(while_equivalente, policy, estado, vulns, pc)

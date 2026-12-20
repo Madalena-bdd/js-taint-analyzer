@@ -253,6 +253,39 @@ class TestWhileImplicito(unittest.TestCase):
         estado, _ = analisa("while (c) { x = 1; }", policy=policy_implicito())
         self.assertNotIn("B", estado.get("x").labels)
 
+# ----- do while -----
+
+class TestDoWhile(unittest.TestCase):
+    def test_corpo_corre_sempre_x_nao_e_fonte_por_defeito(self):
+        # do { x = a; } while (c): o corpo corre sempre, por isso o x
+        # é sempre atribuído
+        pol = FakePolicy({"A": {"sources": ["a", "c"], "sanitizers": [],
+                                "sinks": ["sink"], "implicit": "yes"}})
+        _, vulns = analisa("do {\nx = a;\n} while (c);\nsink(x);", pol)
+        fontes = {fonte[0] for (_, fonte, _, _) in vulns.registos}
+        self.assertIn("a", fontes)       # fluxo explícito
+        self.assertIn("c", fontes)       # fluxo implícito da condição
+        self.assertNotIn("x", fontes)    # x NÃO aparece (corpo corre sempre)
+
+
+# ----- for -----
+
+class TestFor(unittest.TestCase):
+    def test_corpo_contamina_a_variavel(self):
+        estado, _ = analisa("for (i = 0; c; i = i + 1) { x = a; }")
+        self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
+
+    def test_zero_iteracoes_mantem_o_estado_de_antes(self):
+        # se o corpo não correr, o x de antes continua lá
+        estado, _ = analisa("x = a;\nfor (i = 0; c; i = i + 1) { x = b; }")
+        self.assertEqual(fontes(estado, "x", "A"), {("a", 1), ("b", 2)})
+
+    def test_condicao_implicita_entra_no_corpo(self):
+        # a condição é fonte -> o x atribuído dentro depende dela
+        estado, _ = analisa("for (i = 0; a; i = i + 1) { x = 1; }",
+                            policy=policy_implicito())
+        self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
+        
 
 if __name__ == "__main__":
     unittest.main()
