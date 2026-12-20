@@ -28,6 +28,8 @@ def eval_expr(node, policy, mlg, vulns, pc):
         return _conditional(node, policy, mlg, vulns, pc)
     if kind == "CallExpression":
         return _call(node, policy, mlg, vulns, pc)
+    if kind == "MemberExpression":
+        return _member(node, policy, mlg)
     raise NotImplementedError(f"expressão ainda não tratada: {kind}")
 
 
@@ -67,6 +69,38 @@ def _identifier(node, policy, mlg):
         for n in nomes:
             ml.add_source([p], n, line)
     return ml
+
+
+def _member(node, policy, mlg):
+    """a.b.c lido como valor (ex.: x = document.URL).
+    É tratado como uma variável com o nome completo "a.b.c":
+    - se a.b.c já foi atribuído, ou nada foi: é igual a ler a variável "a.b.c"
+      (assim, document.URL nunca atribuído é fonte por defeito, pelo nome completo
+      ou pelo nome do padrão com que casa);
+    - se só um prefixo foi atribuído (ex.: x = c(); y = x.length): o valor vem
+      desse prefixo, mais as fontes do padrão que casam com o nome completo."""
+    from member import full_name                  # i06 da Madalena B.
+    nome = full_name(node)
+    linha = node["loc"]["start"]["line"]
+    prefixo = _prefixo_atribuido(nome, mlg)
+    if prefixo is None or prefixo == nome:
+        return _identifier({"name": nome, "loc": node["loc"]}, policy, mlg)
+    ml = mlg.get(prefixo).copy()
+    for p, nomes in policy.sources_matching(nome).items():
+        for n in nomes:
+            ml.add_source([p], n, linha)
+    return ml
+
+
+def _prefixo_atribuido(nome, mlg):
+    """O maior prefixo de `nome` que já foi atribuído, ou None.
+    "a.b.c" com a.b atribuído -> "a.b"."""
+    partes = nome.split(".")
+    for i in range(len(partes), 0, -1):           # do maior para o menor
+        prefixo = ".".join(partes[:i])
+        if mlg.get(prefixo) is not None:
+            return prefixo
+    return None
 
 
 def _unary(node, policy, mlg, vulns, pc):
@@ -111,8 +145,7 @@ def _call(node, policy, mlg, vulns, pc):
     for etiqueta in args:
         resultado = resultado.combine(etiqueta)
     if callee["type"] == "MemberExpression":
-        objeto = eval_expr(callee["object"], policy, mlg, vulns, pc)
-        resultado = resultado.combine(objeto)
+        resultado = resultado.combine(_objeto(callee["object"], policy, mlg, vulns, pc))
 
     # 3. se a própria função é uma fonte (ex.: fs.readFile), o resultado vem dela
     for padrao, nomes in policy.sources_matching(nome).items():
@@ -131,6 +164,22 @@ def _call(node, policy, mlg, vulns, pc):
             resultado = resultado.add_sanitizer([padrao], n, linha)
 
     return resultado
+
+
+def _objeto(obj, policy, mlg, vulns, pc):
+    """A etiqueta do objeto de um método (o `x` de x.trim()).
+    O nome do método (ex.: lib.sanitize) é o nome de uma FUNÇÃO, não uma leitura
+    de variável: por isso um objeto nunca atribuído (lib) não é fonte por defeito
+    (slice oficial 12). Se o objeto, ou um prefixo dele, já foi atribuído, o
+    resultado leva a sua etiqueta (x = c(); y = x.trim() -> y vem de c).
+    As fontes do padrão que casam com o nome do método vêm do passo 3 do _call."""
+    if obj["type"] in ("Identifier", "MemberExpression") and not obj.get("computed"):
+        from member import full_name              # i06 da Madalena B.
+        prefixo = _prefixo_atribuido(full_name(obj), mlg)
+        if prefixo is None:
+            return MultiLabel()
+        return mlg.get(prefixo).copy()
+    return eval_expr(obj, policy, mlg, vulns, pc)  # ex.: f(x).trim()
 
 
 def _nome_callee(callee):

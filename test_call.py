@@ -1,19 +1,6 @@
-import sys
-import types
 import unittest
 
 import esprima
-
-# member.py (da Madalena B.) ainda não existe. Aqui criamos um de mentira,
-# para o "from member import full_name" do eval_expr encontrar este.
-_member = types.ModuleType("member")
-def _full_name(node):
-    # constrói "a.b.c" a partir de um MemberExpression encadeado
-    if node["type"] == "Identifier":
-        return node["name"]
-    return _full_name(node["object"]) + "." + node["property"]["name"]
-_member.full_name = _full_name
-sys.modules["member"] = _member
 
 from eval_stmt import exec_stmt
 from multilabel import MultiLabel
