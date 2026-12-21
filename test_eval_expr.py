@@ -238,7 +238,17 @@ class TestConditional(unittest.TestCase):
         r = run(conditional(ident("c", 1), ident("u", 2), lit(0)), policy=policy_implicito())
         self.assertEqual(r.labels["A"].sources[("u", 2)], FLUXO_INICIAL)
         self.assertEqual(r.labels["A"].sources[("c", 1)], {(True, frozenset())})
-    
+
+
+# ---------- Robustez ----------
+class TestRobustez(unittest.TestCase):
+    def test_expressao_fora_do_subconjunto_devolve_etiqueta_vazia(self):
+        # 'i++' (UpdateExpression) está fora do subconjunto: não deve rebentar,
+        # devolve uma etiqueta vazia
+        no = {"type": "UpdateExpression", "operator": "++",
+              "argument": ident("i"), "prefix": False, "loc": loc(1)}
+        self.assertEqual(run(no).labels, {})
+
 
 if __name__ == "__main__":
     unittest.main()

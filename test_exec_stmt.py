@@ -285,7 +285,16 @@ class TestFor(unittest.TestCase):
         estado, _ = analisa("for (i = 0; a; i = i + 1) { x = 1; }",
                             policy=policy_implicito())
         self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
-        
+
+
+# ----- robustez -----
+
+class TestRobustez(unittest.TestCase):
+    def test_statement_fora_do_subconjunto_nao_rebenta(self):
+        # 'let' (VariableDeclaration) está fora do subconjunto: não deve rebentar,
+        # e as instruções a seguir continuam a ser analisadas
+        estado, _ = analisa("let x = 1;\ny = a;")
+        self.assertEqual(fontes(estado, "y", "A"), {("a", 2)})
 
 if __name__ == "__main__":
     unittest.main()

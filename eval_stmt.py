@@ -29,7 +29,7 @@ def exec_stmt(node, policy, mlg, vulns, pc):
         return _do_while(node, policy, mlg, vulns, pc)
     if kind == "ForStatement":
         return _for(node, policy, mlg, vulns, pc)
-    raise NotImplementedError(f"instrução ainda não tratada: {kind}")
+    return mlg.copy()
 
 
 def _block(node, policy, mlg, vulns, pc):
