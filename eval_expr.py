@@ -6,7 +6,7 @@
   policy  a Policy : diz que nomes são fontes/sanitizadores/sinks
   mlg     o MultiLabelling: o estado atual (variável -> MultiLabel)
   vulns   as Vulnerabilities onde se guardam os fluxos ilegais (para os sinks)
-  pc      o MultiLabel das condições à volta (para os sinks; ainda não usado)
+  pc      o MultiLabel das condições à volta (para os sinks e fluxos implícitos)
 
 Regra de ouro: o que vem de mlg.get() só se LÊ. Se for preciso mexer, copia-se.
 """
@@ -79,8 +79,11 @@ def _member(node, policy, mlg):
       ou pelo nome do padrão com que casa);
     - se só um prefixo foi atribuído (ex.: x = c(); y = x.length): o valor vem
       desse prefixo, mais as fontes do padrão que casam com o nome completo."""
-    from member import full_name                  # i06 da Madalena B.
-    nome = full_name(node)
+    from member import full_name
+    try:
+        nome = full_name(node)
+    except NotImplementedError:                   # a[i]: fora do subconjunto, não seguimos
+        return MultiLabel()
     linha = node["loc"]["start"]["line"]
     prefixo = _prefixo_atribuido(nome, mlg)
     if prefixo is None or prefixo == nome:
@@ -147,6 +150,9 @@ def _call(node, policy, mlg, vulns, pc):
     if callee["type"] == "MemberExpression":
         resultado = resultado.combine(_objeto(callee["object"], policy, mlg, vulns, pc))
 
+    if nome is None:                              # callee sem nome (arr[0]()): não casa com nada
+        return resultado
+
     # 3. se a própria função é uma fonte (ex.: fs.readFile), o resultado vem dela
     for padrao, nomes in policy.sources_matching(nome).items():
         for n in nomes:
@@ -174,8 +180,12 @@ def _objeto(obj, policy, mlg, vulns, pc):
     resultado leva a sua etiqueta (x = c(); y = x.trim() -> y vem de c).
     As fontes do padrão que casam com o nome do método vêm do passo 3 do _call."""
     if obj["type"] in ("Identifier", "MemberExpression") and not obj.get("computed"):
-        from member import full_name              # i06 da Madalena B.
-        prefixo = _prefixo_atribuido(full_name(obj), mlg)
+        from member import full_name
+        try:
+            nome = full_name(obj)
+        except NotImplementedError:               # objeto com [] lá dentro (a[i].b)
+            return eval_expr(obj, policy, mlg, vulns, pc)
+        prefixo = _prefixo_atribuido(nome, mlg)
         if prefixo is None:
             return MultiLabel()
         return mlg.get(prefixo).copy()
@@ -187,9 +197,12 @@ def _nome_callee(callee):
     if callee["type"] == "Identifier":
         return callee["name"]
     if callee["type"] == "MemberExpression" and not callee["computed"]:
-        from member import full_name              # i06 da Madalena B.
-        return full_name(callee)
-    raise NotImplementedError(f"callee ainda não tratado: {callee['type']}")
+        from member import full_name              
+        try:
+            return full_name(callee)
+        except NotImplementedError:
+            return None
+    return None                                   # callee fora do subconjunto (ex.: arr[0]())
 
 
 def _verifica_sink(nome, linha, args, pc, policy, vulns):

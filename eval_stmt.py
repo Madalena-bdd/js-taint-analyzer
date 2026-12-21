@@ -73,7 +73,7 @@ def _pc_implicito(teste, policy):
     implicit = yes, com os fluxos marcados como implícitos."""
     r = MultiLabel()
     for padrao, label in teste.labels.items():
-        if policy.is_implicit(padrao):            # i04 da Madalena B.
+        if policy.is_implicit(padrao):           
             r.labels[padrao] = label.mark_implicit()
     return r
 
@@ -89,6 +89,8 @@ def _assignment(expr, policy, mlg, vulns, pc):
     valor = valor.combine(pc)                     # fluxo implícito
 
     nome = _nome_do_alvo(alvo)
+    if nome is None:                              # alvo fora do subconjunto (a[i]): não seguimos
+        return mlg.copy()
     linha = alvo["loc"]["start"]["line"]
     _verifica_sink(nome, linha, valor, policy, vulns)
 
@@ -102,15 +104,18 @@ def _nome_do_alvo(alvo):
     if alvo["type"] == "Identifier":
         return alvo["name"]
     if alvo["type"] == "MemberExpression" and not alvo["computed"]:
-        from member import full_name              # i06 da Madalena B.
-        return full_name(alvo)
-    raise NotImplementedError(f"alvo de atribuição ainda não tratado: {alvo['type']}")
+        from member import full_name              
+        try:
+            return full_name(alvo)
+        except NotImplementedError:
+            return None
+    return None                                   # alvo fora do subconjunto (ex.: a[i])
 
 
 def _verifica_sink(nome, linha, valor, policy, vulns):
     """Se `nome` é sink de algum padrão, regista em vulns cada fluxo do valor
     nesse padrão. Em variáveis e campos os args do sink não contam."""
-    for padrao, sinks in policy.sinks_matching(nome).items():   # i04 da Madalena B.
+    for padrao, sinks in policy.sinks_matching(nome).items():  
         label = valor.labels.get(padrao)
         if label is None:                         # nada contaminado neste padrão
             continue
@@ -155,8 +160,8 @@ def _estados_iguais(a, b):
 
 def _do_while(node, policy, mlg, vulns, pc):
     """do { body } while (test): o corpo corre uma vez, depois é um while."""
-    estado = exec_stmt(node["body"], policy, mlg, vulns, pc)   
-    return _while(node, policy, estado, vulns, pc)           
+    estado = exec_stmt(node["body"], policy, mlg, vulns, pc)
+    return _while(node, policy, estado, vulns, pc)
 
 
 def _instrucao(expr):

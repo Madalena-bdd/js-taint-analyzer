@@ -32,7 +32,7 @@ def binary(op, left, right, line=1):
 
 
 class FakePolicy:
-    """Uma Policy de mentira, só para testar. A verdadeira é da Madalena B.
+    """Uma Policy simplificada só para os testes (a real está em policy.py).
 
     patterns = {"A": {"sources": [...], "sanitizers": [...], "sinks": [...]}}
     Um nome do padrão casa com um nome completo se for uma sequência de

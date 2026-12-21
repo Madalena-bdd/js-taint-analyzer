@@ -11,7 +11,7 @@ from multilabelling import MultiLabelling
 # ----- ajudas para os testes -----
 
 class FakePolicy:
-    # policy falsa só para os testes (a verdadeira é da Madalena B.)
+    # policy simplificada só para os testes (a real está em policy.py)
     # igual à do test_eval_expr.py, mas com sinks_matching e is_implicit
 
     def __init__(self, patterns):
@@ -295,6 +295,21 @@ class TestRobustez(unittest.TestCase):
         # e as instruções a seguir continuam a ser analisadas
         estado, _ = analisa("let x = 1;\ny = a;")
         self.assertEqual(fontes(estado, "y", "A"), {("a", 2)})
+
+    def test_leitura_com_indice_nao_rebenta(self):
+        # x = a[0]: acesso com [] fora do subconjunto, não rebenta
+        estado, _ = analisa("x = a[0];\ny = a;")
+        self.assertEqual(fontes(estado, "y", "A"), {("a", 2)})
+
+    def test_alvo_com_indice_nao_rebenta(self):
+        # a[0] = b: alvo com [], não rebenta; segue para a instrução seguinte
+        estado, _ = analisa("a[0] = b;\ny = a;")
+        self.assertEqual(fontes(estado, "y", "A"), {("a", 2)})
+
+    def test_callee_com_indice_nao_rebenta(self):
+        # arr[0](): callee sem nome, não rebenta
+        estado, _ = analisa("x = arr[0](a);\ny = x;")
+        self.assertEqual(fontes(estado, "y", "A"), {("a", 1)})
 
 if __name__ == "__main__":
     unittest.main()
