@@ -11,7 +11,6 @@ from multilabelling import MultiLabelling
 # ----- ajudas para os testes -----
 
 class FakePolicy:
-    # policy falsa com fontes, sanitizadores e sinks (a verdadeira é da Madalena B.)
 
     def __init__(self, patterns):
         self.patterns = patterns
