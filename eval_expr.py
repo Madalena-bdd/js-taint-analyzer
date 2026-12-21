@@ -30,7 +30,7 @@ def eval_expr(node, policy, mlg, vulns, pc):
         return _call(node, policy, mlg, vulns, pc)
     if kind == "MemberExpression":
         return _member(node, policy, mlg)
-    raise NotImplementedError(f"expressão ainda não tratada: {kind}")
+    return MultiLabel()
 
 
 def _literal(node):
