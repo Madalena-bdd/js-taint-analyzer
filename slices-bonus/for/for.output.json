@@ -1,0 +1,14 @@
+[
+  {
+    "vulnerability": "FOR_1",
+    "source": ["readLine", 3],
+    "sink": ["log", 5],
+    "flows": [["explicit", []]]
+  },
+  {
+    "vulnerability": "FOR_2",
+    "source": ["x", 5],
+    "sink": ["log", 5],
+    "flows": [["explicit", []]]
+  }
+]
