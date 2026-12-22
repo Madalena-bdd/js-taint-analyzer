@@ -12,6 +12,7 @@ Returns the MultiLabelling after the statement. Does not change the given mlg.
 """
 
 from eval_expr import eval_expr
+from member import full_name, is_nameless
 from multilabel import MultiLabel
 
 
@@ -87,8 +88,10 @@ def _assignment(expr, policy, mlg, vulns, pc):
         mlg = _assignment(direita, policy, mlg, vulns, pc)
         nome_direita = _nome_do_alvo(direita["left"])
         valor = mlg.get(nome_direita) if nome_direita is not None else None
-        if valor is None:
-            valor = MultiLabel()
+        if valor is None:                           # b is not in the state (f().x, a[i])
+            while direita["type"] == "AssignmentExpression":
+                direita = direita["right"]
+            valor = eval_expr(direita, policy, mlg, vulns, pc)
     else:
         valor = eval_expr(direita, policy, mlg, vulns, pc)
     if expr["operator"] != "=":                   # +=, -=, ...: the old value stays   
@@ -101,6 +104,9 @@ def _assignment(expr, policy, mlg, vulns, pc):
         return mlg.copy()
     linha = alvo["loc"]["start"]["line"]
     _verifica_sink(nome, linha, valor, policy, vulns)
+    if is_nameless(nome):                         # f().x = e: we don't know which object
+        eval_expr(alvo["object"], policy, mlg, vulns, pc)   # there may be a sink inside
+        return mlg.copy()
 
     estado = mlg.copy()
     estado.set(nome, valor)
@@ -112,11 +118,7 @@ def _nome_do_alvo(alvo):
     if alvo["type"] == "Identifier":
         return alvo["name"]
     if alvo["type"] == "MemberExpression" and not alvo["computed"]:
-        from member import full_name
-        try:
-            return full_name(alvo)
-        except NotImplementedError:
-            return None
+        return full_name(alvo)
     return None                                   # target out of subset (e.g. a[i])
 
 

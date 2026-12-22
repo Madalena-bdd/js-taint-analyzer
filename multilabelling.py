@@ -16,9 +16,11 @@ class MultiLabelling:
 
     def set(self, name, multilabel):
         """Assigns the MultiLabel to the variable, replacing whatever was there.
-        Stores a copy, so the variable is not tied to the object it received."""
-        self.map[name] = multilabel.copy()
-        self.maybe.discard(name)
+        Stores a copy, so the variable is not tied to the object it received.
+        The fields of the variable are replaced too: after x = e, x.f comes from e."""
+        for n in [name] + [n for n in self.map if n.startswith(name + ".")]:
+            self.map[n] = multilabel.copy()
+            self.maybe.discard(n)
 
     def copy(self):
         """Returns a new MultiLabelling, completely independent

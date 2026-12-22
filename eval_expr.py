@@ -29,7 +29,7 @@ def eval_expr(node, policy, mlg, vulns, pc):
     if kind == "CallExpression":
         return _call(node, policy, mlg, vulns, pc)
     if kind == "MemberExpression":
-        return _member(node, policy, mlg)
+        return _member(node, policy, mlg, vulns, pc)
     return MultiLabel()
 
 
@@ -71,24 +71,29 @@ def _identifier(node, policy, mlg):
     return ml
 
 
-def _member(node, policy, mlg):
+def _member(node, policy, mlg, vulns, pc):
     """a.b.c read as a value (e.g. x = document.URL).
     Treated as a variable with the full name "a.b.c":
     - if a.b.c was assigned, or nothing was: same as reading the variable "a.b.c"
       (so a never-assigned document.URL is a default source, by its full name or
       by the pattern name it matches);
     - if only a prefix was assigned (e.g. x = c(); y = x.length): the value comes
-      from that prefix, plus the pattern sources that match the full name."""
-    from member import full_name
+      from that prefix, plus the pattern sources that match the full name;
+    - if the object has no name (e.g. f(x).value): the value comes from the
+      object, plus the pattern sources that match the known segments."""
+    from member import full_name, is_nameless
     try:
         nome = full_name(node)
     except NotImplementedError:                   # a[i]: out of subset, not tracked
         return MultiLabel()
     linha = node["loc"]["start"]["line"]
-    prefixo = _prefixo_atribuido(nome, mlg)
-    if prefixo is None or prefixo == nome:
-        return _identifier({"name": nome, "loc": node["loc"]}, policy, mlg)
-    ml = mlg.get(prefixo).copy()
+    if is_nameless(nome):
+        ml = eval_expr(node["object"], policy, mlg, vulns, pc)
+    else:
+        prefixo = _prefixo_atribuido(nome, mlg)
+        if prefixo is None or prefixo == nome:
+            return _identifier({"name": nome, "loc": node["loc"]}, policy, mlg)
+        ml = mlg.get(prefixo).copy()
     for p, nomes in policy.sources_matching(nome).items():
         for n in nomes:
             ml.add_source([p], n, linha)
@@ -180,10 +185,9 @@ def _objeto(obj, policy, mlg, vulns, pc):
     (x = c(); y = x.trim() -> y comes from c). The pattern sources matching the
     method name come from step 3 of _call."""
     if obj["type"] in ("Identifier", "MemberExpression") and not obj.get("computed"):
-        from member import full_name
-        try:
-            nome = full_name(obj)
-        except NotImplementedError:               # object with [] inside (a[i].b)
+        from member import full_name, is_nameless
+        nome = full_name(obj)
+        if is_nameless(nome):                     # f().a, a[i].b
             return eval_expr(obj, policy, mlg, vulns, pc)
         prefixo = _prefixo_atribuido(nome, mlg)
         if prefixo is None:
@@ -198,10 +202,7 @@ def _nome_callee(callee):
         return callee["name"]
     if callee["type"] == "MemberExpression" and not callee["computed"]:
         from member import full_name
-        try:
-            return full_name(callee)
-        except NotImplementedError:
-            return None
+        return full_name(callee)
     return None                                   # callee out of subset (e.g. arr[0]())
 
 
