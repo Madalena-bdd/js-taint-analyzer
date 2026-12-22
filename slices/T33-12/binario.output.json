@@ -1,1 +1,8 @@
-[{"vulnerability": "P_1", "source": ["src", 1], "sink": ["sink", 4], "flows": [["explicit", []]]}]
+[
+    {
+        "vulnerability": "P_1",
+        "source": ["src", 1],
+        "sink": ["sink", 4],
+        "flows": [["explicit", []]]
+    }
+]

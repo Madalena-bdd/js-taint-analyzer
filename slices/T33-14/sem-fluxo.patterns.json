@@ -1,2 +1,9 @@
-[{"vulnerability": "P", "sources": ["src"], "sanitizers": [],
-  "sinks": ["sink"], "implicit": "no"}]
+[
+  {
+    "vulnerability": "P",
+    "sources": ["src"],
+    "sanitizers": [],
+    "sinks": ["sink"],
+    "implicit": "no"
+  }
+]
