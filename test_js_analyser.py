@@ -1,6 +1,6 @@
 import unittest
 
-from js_analyser import output_path, parse_args, parse_slice, write_output, main 
+from js_analyser import output_path, parse_args, parse_slice, write_output, main
 import os
 import tempfile
 import json
@@ -33,7 +33,7 @@ class TestParseArgs(unittest.TestCase):
 
 class TestParseSlice(unittest.TestCase):
     def test_devolve_a_ast_do_slice(self):
-        with tempfile.TemporaryDirectory() as pasta:   # pasta temporária, apagada no fim
+        with tempfile.TemporaryDirectory() as pasta:   # temporary folder, deleted at the end
             caminho = os.path.join(pasta, "s.js")
             with open(caminho, "w") as f:
                 f.write("x = a;\ny = x;")
@@ -53,7 +53,7 @@ class TestParseSlice(unittest.TestCase):
 class TestWriteOutput(unittest.TestCase):
     def test_escreve_o_json_e_cria_a_pasta(self):
         with tempfile.TemporaryDirectory() as pasta:
-            caminho = os.path.join(pasta, "output", "s.output.json")  # a pasta output ainda não existe
+            caminho = os.path.join(pasta, "output", "s.output.json")  # the output folder does not exist yet
             resultado = [{"vulnerability": "X_1", "source": ["a", 1],
                           "sink": ["out", 2], "flows": [["explicit", []]]}]
             write_output(resultado, caminho)
@@ -73,11 +73,11 @@ class TestMain(unittest.TestCase):
                 json.dump([{"vulnerability": "A", "sources": ["b"],
                             "sanitizers": [], "sinks": ["e"],
                             "implicit": "no"}], f)
-            os.chdir(pasta)                       # a saída vai para ./output
+            os.chdir(pasta)                       # the output goes to ./output
             try:
                 main(["js_analyser.py", caminho_slice, caminho_padroes])
             finally:
-                os.chdir(antes)                   # volta sempre à pasta de antes
+                os.chdir(antes)                   # always goes back to the previous folder
             with open(os.path.join(pasta, "output", "s.output.json")) as f:
                 saida = json.load(f)
         self.assertEqual(saida, [{

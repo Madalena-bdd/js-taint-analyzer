@@ -1,28 +1,28 @@
-"""MultiLabelling: o "estado" da análise. Mapa variável -> MultiLabel.
+"""MultiLabelling: the analysis "state". Map variable -> MultiLabel.
 
-Só existem entradas para as variáveis que já foram atribuídas.
-Uma variável sem entrada é uma variável ainda não instanciada.
+There are only entries for variables that have already been assigned.
+A variable with no entry is a not-yet-instantiated variable.
 """
 
 
 class MultiLabelling:
     def __init__(self):
-        self.map = {}  # nome da variável -> MultiLabel
-        self.maybe = set()  #variáveis do mapa que pode não ter sido atribuídas 
+        self.map = {}  # variable name -> MultiLabel
+        self.maybe = set()  # variables in the map that may not have been assigned
 
     def get(self, name):
-        """Devolve o MultiLabel da variável, ou None se ainda não foi atribuída."""
+        """Returns the variable's MultiLabel, or None if it was not assigned yet."""
         return self.map.get(name)
 
     def set(self, name, multilabel):
-        """Atribui o MultiLabel à variável, SUBSTITUINDO o que lá estava.
-        Guarda uma cópia, para a variável não ficar ligada ao objeto que recebeu."""
+        """Assigns the MultiLabel to the variable, replacing whatever was there.
+        Stores a copy, so the variable is not tied to the object it received."""
         self.map[name] = multilabel.copy()
         self.maybe.discard(name)
 
     def copy(self):
-        """Devolve um MultiLabelling NOVO, completamente independente
-        (cópia profunda: até os MultiLabels lá dentro são cópias)."""
+        """Returns a new MultiLabelling, completely independent
+        (deep copy: even the MultiLabels inside are copies)."""
         r = MultiLabelling()
         r.maybe = set(self.maybe)
         for n, m in self.map.items():
@@ -30,8 +30,8 @@ class MultiLabelling:
         return r
 
     def combine(self, other):
-        """Devolve um MultiLabelling NOVO com a união, variável a variável
-        (usado para juntar os dois ramos de um if). Nenhum dos dois muda."""
+        """Returns a new MultiLabelling with the union, variable by variable
+        (used to join the two branches of an if). Neither of them changes."""
         r = self.copy()
         r.maybe = self.maybe | other.maybe | (set(self.map) ^ set(other.map))
         for n, m in other.map.items():
@@ -42,6 +42,6 @@ class MultiLabelling:
         return r
 
     def may_be_uninstantiated(self, name):
-        """True se a variável pode ainda não ter sido atribuída
-        (nunca foi, ou só foi atribuída num dos ramos)."""
+        """True if the variable may not have been assigned yet
+        (never was, or was only assigned in one of the branches)."""
         return name not in self.map or name in self.maybe

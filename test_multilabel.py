@@ -2,12 +2,12 @@ import unittest
 
 from multilabel import MultiLabel
 
-# Correr:  python -m unittest test_multilabel -v
-# (precisa do label.py completo na mesma pasta)
+# Run:  python -m unittest test_multilabel -v
+# (needs the full label.py in the same folder)
 
 
 def com_fonte(padrao, nome, linha):
-    """Ajuda para os testes: MultiLabel com uma fonte num padrão."""
+    """Test helper: MultiLabel with one source in a pattern."""
     m = MultiLabel()
     m.add_source([padrao], nome, linha)
     return m
@@ -82,8 +82,8 @@ class TestCopy(unittest.TestCase):
     def test_copia_e_independente(self):
         m = com_fonte("A", "a", 1)
         c = m.copy()
-        c.add_source(["A"], "b", 2)       # mexe num Label da cópia
-        c.add_source(["B"], "c", 3)       # cria um Label novo na cópia
+        c.add_source(["A"], "b", 2)       # changes a Label in the copy
+        c.add_source(["B"], "c", 3)       # creates a new Label in the copy
         self.assertEqual(set(m.labels), {"A"})
         self.assertEqual(set(m.labels["A"].sources), {("a", 1)})
 

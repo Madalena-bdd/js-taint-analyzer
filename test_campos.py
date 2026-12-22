@@ -5,7 +5,7 @@ import esprima
 from eval_stmt import exec_stmt
 from multilabel import MultiLabel
 from multilabelling import MultiLabelling
-# Correr:  python -m unittest test_campos -v
+# Run:  python -m unittest test_campos -v
 
 
 class FakePolicy:
@@ -73,13 +73,13 @@ LIMPO = (False, frozenset())
 
 class TestCampos(unittest.TestCase):
     def test_atribuir_a_um_campo_sink_regista(self):
-        # div.innerHTML = a : innerHTML é sink, a é fonte; reporta pelo nome do padrão
+        # div.innerHTML = a : innerHTML is a sink, a is a source; reported by the pattern name
         pol = FakePolicy({"A": {"sources": ["a"], "sanitizers": [], "sinks": ["innerHTML"]}})
         _, vulns = analisa("div.innerHTML = a;", pol)
         self.assertEqual(vulns.registos, [("A", ("a", 1), ("innerHTML", 1), LIMPO)])
 
     def test_campo_fica_guardado_pelo_nome_completo(self):
-        # depois de div.innerHTML = a, o estado guarda a etiqueta sob "div.innerHTML"
+        # after div.innerHTML = a, the state stores the label under "div.innerHTML"
         pol = FakePolicy({"A": {"sources": ["a"], "sanitizers": [], "sinks": []}})
         estado, _ = analisa("div.innerHTML = a;", pol)
         self.assertEqual(set(estado.get("div.innerHTML").labels["A"].sources), {("a", 1)})

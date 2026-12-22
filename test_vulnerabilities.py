@@ -2,7 +2,7 @@ import json
 import unittest
 
 from vulnerabilities import Vulnerabilities
-# Correr:  python -m unittest test_vulnerabilities -v
+# Run:  python -m unittest test_vulnerabilities -v
 
 LIMPO = (False, frozenset())
 IMPLICITO = (True, frozenset())
@@ -17,7 +17,7 @@ class TestVulnerabilities(unittest.TestCase):
         self.assertEqual(Vulnerabilities().to_output(), [])
 
     def test_um_fluxo(self):
-        # o exemplo 1a do enunciado: c (linha 2) -> e (linha 4)
+        # the 1a example from the spec: c (line 2) -> e (line 4)
         v = Vulnerabilities()
         v.add("A", ("c", 2), ("e", 4), LIMPO)
         self.assertEqual(v.to_output(), [
@@ -25,14 +25,14 @@ class TestVulnerabilities(unittest.TestCase):
              "flows": [["explicit", []]]}])
 
     def test_mesmo_fluxo_duas_vezes_fica_uma(self):
-        # z = y + y: o mesmo fluxo chega por dois caminhos
+        # z = y + y: the same flow arrives by two paths
         v = Vulnerabilities()
         v.add("A", ("c", 1), ("e", 4), sanitizado(("s", 2)))
         v.add("A", ("c", 1), ("e", 4), sanitizado(("s", 2)))
         self.assertEqual(v.to_output()[0]["flows"], [["explicit", [["s", 2]]]])
 
     def test_fluxos_diferentes_no_mesmo_par(self):
-        # explícito, implícito e sanitizado são 3 fluxos do mesmo objeto
+        # explicit, implicit and sanitized are 3 flows of the same object
         v = Vulnerabilities()
         v.add("A", ("c", 1), ("e", 5), LIMPO)
         v.add("A", ("c", 1), ("e", 5), IMPLICITO)
@@ -55,7 +55,7 @@ class TestVulnerabilities(unittest.TestCase):
                          [["explicit", [["s1", 1], ["s2", 2]]]])
 
     def test_um_objeto_por_par_fonte_sink(self):
-        # o exemplo do enunciado: a mesma fonte lida nas linhas 1 e 2
+        # the example from the spec: the same source read on lines 1 and 2
         v = Vulnerabilities()
         v.add("DOM XSS", ("window.location.hash", 1), ("document.write", 3), LIMPO)
         v.add("DOM XSS", ("window.location.hash", 2), ("document.write", 3), LIMPO)

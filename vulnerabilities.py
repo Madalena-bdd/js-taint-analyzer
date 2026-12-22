@@ -1,39 +1,39 @@
-"""Vulnerabilities: junta os fluxos ilegais encontrados e gera o output.
+"""Vulnerabilities: collects the illegal flows found and generates the output.
 
-Durante a análise, sempre que um valor contaminado chega a um sink,
-o eval_expr / eval_stmt chama:
+During the analysis, whenever a tainted value reaches a sink,
+eval_expr / eval_stmt calls:
 
     vulns.add(padrao, fonte, sink, fluxo)
 
-  padrao  nome do padrão                  ex.: "DOM XSS"
-  fonte   (nome, linha)                   ex.: ("document.URL", 1)
-  sink    (nome, linha)                   ex.: ("document.write", 3)
-  fluxo   (é_implícito, sanitizadores)    ex.: (False, frozenset({("DOMPurify.sanitize", 2)}))
+  padrao  pattern name                    e.g. "DOM XSS"
+  fonte   (name, line)                    e.g. ("document.URL", 1)
+  sink    (name, line)                    e.g. ("document.write", 3)
+  fluxo   (is_implicit, sanitizers)       e.g. (False, frozenset({("DOMPurify.sanitize", 2)}))
 
-No fim, to_output() devolve a lista no formato do enunciado (secção Output):
-  - UM objeto por cada (padrão, fonte, sink);
-  - "vulnerability" = nome do padrão + "_" + número (1, 2, ... por padrão);
-  - "flows" = os fluxos DIFERENTES, cada um ["explicit" | "implicit", [[san, linha], ...]].
+At the end, to_output() returns the list in the spec format (section Output):
+  - one object per (pattern, source, sink);
+  - "vulnerability" = pattern name + "_" + number (1, 2, ... per pattern);
+  - "flows" = the different flows, each ["explicit" | "implicit", [[san, line], ...]].
 """
 
 
 class Vulnerabilities:
     def __init__(self):
-        # (padrão, fonte, sink) -> conjunto de fluxos
-        # é um conjunto: o mesmo fluxo por dois caminhos fica só uma vez
+        # (pattern, source, sink) -> set of flows
+        # it is a set: the same flow by two paths is kept only once
         self.registos = {}
 
     def add(self, padrao, fonte, sink, fluxo):
-        """Regista um fluxo ilegal de `fonte` para `sink` no padrão `padrao`."""
+        """Records an illegal flow from `fonte` to `sink` in pattern `padrao`."""
         chave = (padrao, tuple(fonte), tuple(sink))
         self.registos.setdefault(chave, set()).add(fluxo)
 
     def to_output(self):
-        """A lista de vulnerabilidades no formato do output (pronta para json.dump).
-        A ordem não interessa ao validate.py, mas ordenamos para o resultado
-        ser sempre igual (fácil de comparar e de testar)."""
+        """The list of vulnerabilities in the output format (ready for json.dump).
+        The order does not matter to validate.py, but we sort it so the result
+        is always the same (easy to compare and test)."""
         resultado = []
-        contador = {}                              # padrão -> último número usado
+        contador = {}                              # pattern -> last number used
         for padrao, fonte, sink in sorted(self.registos):
             contador[padrao] = contador.get(padrao, 0) + 1
             fluxos = self.registos[(padrao, fonte, sink)]

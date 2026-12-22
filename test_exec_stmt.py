@@ -5,14 +5,14 @@ import esprima
 from eval_stmt import exec_stmt
 from multilabel import MultiLabel
 from multilabelling import MultiLabelling
-# Correr:  python -m unittest test_exec_stmt -v
+# Run:  python -m unittest test_exec_stmt -v
 
 
-# ----- ajudas para os testes -----
+# ----- test helpers -----
 
 class FakePolicy:
-    # policy simplificada só para os testes (a real está em policy.py)
-    # igual à do test_eval_expr.py, mas com sinks_matching e is_implicit
+    # simplified policy just for the tests (the real one is in policy.py)
+    # same as in test_eval_expr.py, but with sinks_matching and is_implicit
 
     def __init__(self, patterns):
         self.patterns = patterns
@@ -27,7 +27,7 @@ class FakePolicy:
         return self._match("sanitizers", full_name)
 
     def sinks_matching(self, full_name):
-        # devolve {padrao: [(nome, args)]}, com args = None se forem todos
+        # returns {padrao: [(name, args)]}, with args = None if all of them
         out = {}
         for p, d in self.patterns.items():
             found = []
@@ -60,7 +60,7 @@ class FakePolicy:
 
 
 class FakeVulns:
-    # só guarda numa lista o que lhe mandam registar
+    # just keeps in a list whatever it is told to record
 
     def __init__(self):
         self.registos = []
@@ -81,7 +81,7 @@ def policy_so_a():
 
 
 def policy_implicito():
-    # o A quer fluxos implícitos, o B não
+    # A wants implicit flows, B does not
     return FakePolicy({
         "A": {"sources": ["a"], "sanitizers": [], "sinks": ["out"], "implicit": "yes"},
         "B": {"sources": ["b"], "sanitizers": [], "sinks": ["out"], "implicit": "no"},
@@ -89,7 +89,7 @@ def policy_implicito():
 
 
 def analisa(codigo, policy=None, mlg=None):
-    # faz o parse do js e corre o exec_stmt; devolve o estado final e as vulns
+    # parses the js and runs exec_stmt; returns the final state and the vulns
     arvore = esprima.parseScript(codigo, loc=True).toDict()
     vulns = FakeVulns()
     estado = exec_stmt(arvore, policy or policy_ab(), mlg or MultiLabelling(),
@@ -98,15 +98,15 @@ def analisa(codigo, policy=None, mlg=None):
 
 
 def fontes(estado, variavel, padrao):
-    # fontes (nome, linha) que a variável tem nesse padrão
+    # sources (name, line) the variable has in that pattern
     return set(estado.get(variavel).labels[padrao].sources)
 
 
-LIMPO = (False, frozenset())       # fluxo explícito e sem sanitizadores
-IMPLICITO = (True, frozenset())    # fluxo implícito e sem sanitizadores
+LIMPO = (False, frozenset())       # explicit flow and no sanitizers
+IMPLICITO = (True, frozenset())    # implicit flow and no sanitizers
 
 
-# ----- atribuições -----
+# ----- assignments -----
 
 class TestAtribuicao(unittest.TestCase):
     def test_variavel_fica_com_a_fonte(self):
@@ -126,7 +126,7 @@ class TestAtribuicao(unittest.TestCase):
         self.assertEqual(fontes(estado, "x", "A"), {("a", 1), ("b", 2)})
 
 
-# ----- ordem -----
+# ----- order -----
 
 class TestOrdem(unittest.TestCase):
     def test_a_etiqueta_passa_de_instrucao_em_instrucao(self):
@@ -134,12 +134,12 @@ class TestOrdem(unittest.TestCase):
         self.assertEqual(fontes(estado, "y", "A"), {("a", 1)})
 
     def test_sink_antes_da_atribuicao_nao_ve_a_fonte(self):
-        # o out = x vem antes do x = a, por isso a fonte é o próprio x
+        # out = x comes before x = a, so the source is x itself
         _, vulns = analisa("out = x;\nx = a;", policy=policy_so_a())
         self.assertEqual(vulns.registos, [("A", ("x", 1), ("out", 1), LIMPO)])
 
 
-# ----- sinks que são variáveis -----
+# ----- sinks that are variables -----
 
 class TestSink(unittest.TestCase):
     def test_atribuir_a_um_sink_regista_o_fluxo(self):
@@ -151,7 +151,7 @@ class TestSink(unittest.TestCase):
         self.assertEqual(vulns.registos, [])
 
 
-# ----- blocos e expressões -----
+# ----- blocks and expressions -----
 
 class TestBlocoEExpressao(unittest.TestCase):
     def test_bloco_com_chavetas(self):
@@ -176,7 +176,7 @@ class TestIf(unittest.TestCase):
         self.assertEqual(fontes(estado, "x", "A"), {("a", 1), ("b", 1)})
 
     def test_if_sem_else_mantem_o_valor_de_antes(self):
-        # se o if não correr, o x continua com o a
+        # if the if does not run, x keeps a
         estado, _ = analisa("x = a;\nif (c) { x = 1; }")
         self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
 
@@ -185,7 +185,7 @@ class TestIf(unittest.TestCase):
         self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
 
     def test_os_ramos_partem_do_mesmo_estado(self):
-        # no else, o x = a do outro ramo não aconteceu
+        # in the else, the x = a from the other branch did not happen
         estado, _ = analisa("if (c) { x = a; } else { y = x; }")
         self.assertEqual(fontes(estado, "y", "A"), {("x", 1)})
 
@@ -195,7 +195,7 @@ class TestIf(unittest.TestCase):
         self.assertIsNone(mlg.get("x"))
 
 
-# ----- fluxos implícitos -----
+# ----- implicit flows -----
 
 class TestImplicito(unittest.TestCase):
     def test_atribuicao_dentro_do_if_depende_da_condicao(self):
@@ -227,12 +227,12 @@ class TestWhile(unittest.TestCase):
         self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
 
     def test_fluxo_que_so_aparece_na_segunda_volta(self):
-        # na 1.a volta y está limpo; na 2.a já tem o a que o corpo lhe pôs
+        # on the 1st iteration y is clean; on the 2nd it has the a the body put in it
         _, vulns = analisa("while (c) { out = y;\ny = a; }", policy=policy_so_a())
         self.assertIn(("A", ("a", 2), ("out", 1), LIMPO), vulns.registos)
 
     def test_zero_iteracoes_mantem_o_estado_de_antes(self):
-        # x vem de antes do while; se o corpo não correr, continua lá
+        # x comes from before the while; if the body does not run, it stays
         estado, _ = analisa("x = a;\nwhile (c) { x = b; }")
         self.assertEqual(fontes(estado, "x", "A"), {("a", 1), ("b", 2)})
 
@@ -242,7 +242,7 @@ class TestWhile(unittest.TestCase):
         self.assertIsNone(mlg.get("x"))
 
 
-# ----- while implícito -----
+# ----- implicit while -----
 
 class TestWhileImplicito(unittest.TestCase):
     def test_atribuicao_no_corpo_depende_da_condicao(self):
@@ -257,15 +257,15 @@ class TestWhileImplicito(unittest.TestCase):
 
 class TestDoWhile(unittest.TestCase):
     def test_corpo_corre_sempre_x_nao_e_fonte_por_defeito(self):
-        # do { x = a; } while (c): o corpo corre sempre, por isso o x
-        # é sempre atribuído
+        # do { x = a; } while (c): the body always runs, so x
+        # is always assigned
         pol = FakePolicy({"A": {"sources": ["a", "c"], "sanitizers": [],
                                 "sinks": ["sink"], "implicit": "yes"}})
         _, vulns = analisa("do {\nx = a;\n} while (c);\nsink(x);", pol)
         fontes = {fonte[0] for (_, fonte, _, _) in vulns.registos}
-        self.assertIn("a", fontes)       # fluxo explícito
-        self.assertIn("c", fontes)       # fluxo implícito da condição
-        self.assertNotIn("x", fontes)    # x NÃO aparece (corpo corre sempre)
+        self.assertIn("a", fontes)       # explicit flow
+        self.assertIn("c", fontes)       # implicit flow from the condition
+        self.assertNotIn("x", fontes)    # x does not appear (body always runs)
 
 
 # ----- for -----
@@ -276,38 +276,38 @@ class TestFor(unittest.TestCase):
         self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
 
     def test_zero_iteracoes_mantem_o_estado_de_antes(self):
-        # se o corpo não correr, o x de antes continua lá
+        # if the body does not run, the previous x stays
         estado, _ = analisa("x = a;\nfor (i = 0; c; i = i + 1) { x = b; }")
         self.assertEqual(fontes(estado, "x", "A"), {("a", 1), ("b", 2)})
 
     def test_condicao_implicita_entra_no_corpo(self):
-        # a condição é fonte -> o x atribuído dentro depende dela
+        # the condition is a source -> the x assigned inside depends on it
         estado, _ = analisa("for (i = 0; a; i = i + 1) { x = 1; }",
                             policy=policy_implicito())
         self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
 
 
-# ----- robustez -----
+# ----- robustness -----
 
 class TestRobustez(unittest.TestCase):
     def test_statement_fora_do_subconjunto_nao_rebenta(self):
-        # 'let' (VariableDeclaration) está fora do subconjunto: não deve rebentar,
-        # e as instruções a seguir continuam a ser analisadas
+        # 'let' (VariableDeclaration) is out of subset: must not crash,
+        # and the following statements keep being analysed
         estado, _ = analisa("let x = 1;\ny = a;")
         self.assertEqual(fontes(estado, "y", "A"), {("a", 2)})
 
     def test_leitura_com_indice_nao_rebenta(self):
-        # x = a[0]: acesso com [] fora do subconjunto, não rebenta
+        # x = a[0]: bracket access [] out of subset, does not crash
         estado, _ = analisa("x = a[0];\ny = a;")
         self.assertEqual(fontes(estado, "y", "A"), {("a", 2)})
 
     def test_alvo_com_indice_nao_rebenta(self):
-        # a[0] = b: alvo com [], não rebenta; segue para a instrução seguinte
+        # a[0] = b: target with [], does not crash; moves on to the next statement
         estado, _ = analisa("a[0] = b;\ny = a;")
         self.assertEqual(fontes(estado, "y", "A"), {("a", 2)})
 
     def test_callee_com_indice_nao_rebenta(self):
-        # arr[0](): callee sem nome, não rebenta
+        # arr[0](): callee with no name, does not crash
         estado, _ = analisa("x = arr[0](a);\ny = x;")
         self.assertEqual(fontes(estado, "y", "A"), {("a", 1)})
 

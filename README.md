@@ -1,93 +1,93 @@
-# Análise Estática de Fluxos de Informação em Slices de JavaScript
+# Static Analysis of Information Flows in JavaScript Slices
 
-Ferramenta em Python que analisa uma *slice* de JavaScript e, dado um conjunto de padrões de vulnerabilidade (fontes, sanitizadores e sinks), reporta os fluxos de informação ilegais que encontra. Projeto de Segurança de Software (grupo 33).
+Python tool that analyses a JavaScript *slice* and, given a set of vulnerability patterns (sources, sanitizers and sinks), reports the illegal information flows it finds. Software Security project (group 33).
 
-## Requisitos
+## Requirements
 
-- Python entre 3.11 e 3.13
-- `esprima` 4.0.1 (mais nenhum módulo além da biblioteca padrão)
+- Python between 3.11 and 3.13
+- `esprima` 4.0.1 (no other module beyond the standard library)
 
 ```
 pip install esprima==4.0.1
 ```
 
-## Como correr
+## How to run
 
 ```
-python3 ./js_analyser.py <slice>.js <padrões>.json
+python3 ./js_analyser.py <slice>.js <patterns>.json
 ```
 
-O resultado é escrito em `./output/<slice>.output.json`.
+The result is written to `./output/<slice>.output.json`.
 
-Exemplo:
+Example:
 
 ```
 python3 ./js_analyser.py slices/T33-12/binario.js slices/T33-12/binario.patterns.json
 ```
 
-## Testes
+## Tests
 
 ```
 python3 -m unittest
 ```
 
-Para comparar o output com o esperado:
+To compare the output with the expected one:
 
 ```
-python3 slices/validate.py -o output/<slice>.output.json -t <pasta>/<slice>.output.json
+python3 slices/validate.py -o output/<slice>.output.json -t <folder>/<slice>.output.json
 ```
 
-## Como funciona
+## How it works
 
-1. `js_analyser.py` lê a slice, faz o parse com o `esprima` e lê os padrões (`Policy`).
-2. `eval_stmt.exec_stmt` percorre as instruções e atualiza o estado da análise.
-3. `eval_expr.eval_expr` calcula a etiqueta de cada expressão e, ao chegar a um sink, regista o fluxo.
-4. `Vulnerabilities` agrupa os fluxos e gera o output, que é escrito em JSON.
+1. `js_analyser.py` reads the slice, parses it with `esprima` and reads the patterns (`Policy`).
+2. `eval_stmt.exec_stmt` walks the statements and updates the analysis state.
+3. `eval_expr.eval_expr` computes the label of each expression and, when it reaches a sink, records the flow.
+4. `Vulnerabilities` groups the flows and generates the output, which is written as JSON.
 
-### Estruturas de dados
+### Data structures
 
-- `Label`: para um padrão, que fontes `(nome, linha)` chegam a um valor e com que fluxos (explícito ou implícito, e que sanitizadores passaram).
-- `MultiLabel`: um `Label` por padrão, para uma expressão ou variável.
-- `MultiLabelling`: o estado da análise, para cada variável o seu `MultiLabel`.
-- `pc`: o `MultiLabel` das condições dos `if`/`while` à volta, usado nos fluxos implícitos (só nos padrões com `"implicit": "yes"`).
+- `Label`: for one pattern, which sources `(name, line)` reach a value and with which flows (explicit or implicit, and which sanitizers they passed through).
+- `MultiLabel`: one `Label` per pattern, for an expression or variable.
+- `MultiLabelling`: the analysis state, for each variable its `MultiLabel`.
+- `pc`: the `MultiLabel` of the surrounding `if`/`while` conditions, used in implicit flows (only in patterns with `"implicit": "yes"`).
 
-As operações devolvem objetos novos, não alteram os recebidos.
+The operations return new objects; they do not change the ones they receive.
 
-## Estrutura do projeto
+## Project structure
 
-| Ficheiro | Para que serve |
+| File | Purpose |
 |---|---|
-| `js_analyser.py` | Ponto de entrada (`main`) |
-| `policy.py` | Diz se um nome é fonte, sanitizador ou sink de que padrões |
-| `eval_stmt.py` | Instruções: blocos, atribuições, `if`, `while`, `do-while`, `for` |
-| `eval_expr.py` | Expressões: literais, identificadores, unários, binários, lógicos, `?:`, chamadas, membros |
-| `member.py` | Nome completo de um acesso a campo (`a.b.c`) |
-| `label.py`, `multilabel.py`, `multilabelling.py` | Estruturas de dados |
-| `vulnerabilities.py` | Junta os fluxos e gera o output |
-| `test_*.py` | Testes unitários |
-| `slices/` | Testes da comunidade (`T33-NN`) e `validate.py` |
-| `slices-bonus/` | Testes das construções extra |
+| `js_analyser.py` | Entry point (`main`) |
+| `policy.py` | Says whether a name is a source, sanitizer or sink of which patterns |
+| `eval_stmt.py` | Statements: blocks, assignments, `if`, `while`, `do-while`, `for` |
+| `eval_expr.py` | Expressions: literals, identifiers, unary, binary, logical, `?:`, calls, members |
+| `member.py` | Full name of a field access (`a.b.c`) |
+| `label.py`, `multilabel.py`, `multilabelling.py` | Data structures |
+| `vulnerabilities.py` | Joins the flows and generates the output |
+| `test_*.py` | Unit tests |
+| `slices/` | Community tests (`T33-NN`) and `validate.py` |
+| `slices-bonus/` | Tests for the extra constructs |
 
-### Onde mexer para...
+### Where to change things for...
 
-| Quero... | Onde |
+| I want to... | Where |
 |---|---|
-| Mudar o que é fonte, sanitizador ou sink | `policy.py` |
-| Tratar uma expressão nova | `eval_expr.py` (dispatcher + uma função `_nome`) |
-| Tratar uma instrução nova | `eval_stmt.py` (dispatcher + uma função `_nome`) |
-| Mudar como dois valores se juntam (`+`, `?:`) | `_binary` / `_conditional` em `eval_expr.py` |
-| Mudar o formato do JSON de saída | `to_output` em `vulnerabilities.py` |
-| Mudar como os ciclos convergem | `_while` em `eval_stmt.py` |
+| Change what is a source, sanitizer or sink | `policy.py` |
+| Handle a new expression | `eval_expr.py` (dispatcher + a `_name` function) |
+| Handle a new statement | `eval_stmt.py` (dispatcher + a `_name` function) |
+| Change how two values are joined (`+`, `?:`) | `_binary` / `_conditional` in `eval_expr.py` |
+| Change the output JSON format | `to_output` in `vulnerabilities.py` |
+| Change how loops converge | `_while` in `eval_stmt.py` |
 
-## Construções suportadas
+## Supported constructs
 
-- Obrigatórias: `Literal`, `Identifier`, `UnaryExpression`, `BinaryExpression`, `CallExpression`, `MemberExpression` (com ponto), `AssignmentExpression`, `BlockStatement`, `ExpressionStatement`, `IfStatement`, `WhileStatement`.
-- Extra (bónus): `LogicalExpression`, `ConditionalExpression` (com fluxo implícito), `DoWhileStatement`, `ForStatement`.
+- Mandatory: `Literal`, `Identifier`, `UnaryExpression`, `BinaryExpression`, `CallExpression`, `MemberExpression` (dot), `AssignmentExpression`, `BlockStatement`, `ExpressionStatement`, `IfStatement`, `WhileStatement`.
+- Extra (bonus): `LogicalExpression`, `ConditionalExpression` (with implicit flow), `DoWhileStatement`, `ForStatement`.
 
-## Limitações conhecidas
+## Known limitations
 
-- Construções desconhecidas são ignoradas (expressão: etiqueta vazia; instrução: estado igual). Pode causar falsos negativos.
-- Acessos com [] (a[i]) não são analisados com precisão (tratados como construção desconhecida, ver acima).
-- `x++` como instrução não altera o estado.
-- Uma variável que pode não ter sido atribuída é tratada como fonte por defeito (possíveis falsos positivos).
-- A ferramenta não avalia se um sanitizador é adequado: o fluxo continua reportado, com a lista dos sanitizadores.
+- Unknown constructs are ignored (expression: empty label; statement: unchanged state). May cause false negatives.
+- Bracket access [] (a[i]) is not analysed precisely (treated as an unknown construct, see above).
+- `x++` as a statement does not change the state.
+- A variable that may not have been assigned is treated as a default source (possible false positives).
+- The tool does not evaluate whether a sanitizer is adequate: the flow is still reported, with the list of sanitizers.

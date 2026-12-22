@@ -3,21 +3,21 @@ import unittest
 from eval_expr import eval_expr
 from multilabel import MultiLabel
 from multilabelling import MultiLabelling
-# Correr:  python -m unittest test_eval_expr -v
+# Run:  python -m unittest test_eval_expr -v
 
 
-# ---------- ajudas para os testes (não fazem parte do projeto) ----------
+# ---------- test helpers (not part of the project) ----------
 def loc(line):
     return {"start": {"line": line, "column": 0}, "end": {"line": line, "column": 1}}
 
 
 def ident(name, line=1):
-    """Nó Identifier, como o esprima o devolve."""
+    """Identifier node, as esprima returns it."""
     return {"type": "Identifier", "name": name, "loc": loc(line)}
 
 
 def lit(value, line=1):
-    """Nó Literal."""
+    """Literal node."""
     return {"type": "Literal", "value": value, "raw": repr(value), "loc": loc(line)}
 
 
@@ -32,11 +32,11 @@ def binary(op, left, right, line=1):
 
 
 class FakePolicy:
-    """Uma Policy simplificada só para os testes (a real está em policy.py).
+    """A simplified Policy just for the tests (the real one is in policy.py).
 
     patterns = {"A": {"sources": [...], "sanitizers": [...], "sinks": [...]}}
-    Um nome do padrão casa com um nome completo se for uma sequência de
-    segmentos inteiros (separados por pontos) desse nome.
+    A pattern name matches a full name if it is a sequence of whole segments
+    (separated by dots) of that name.
     """
 
     def __init__(self, patterns):
@@ -52,7 +52,7 @@ class FakePolicy:
         return self._match("sanitizers", full_name)
 
     def _match(self, kind, full_name):
-        """Devolve {padrão: [nomes do padrão que casam]}, só com os que casam."""
+        """Returns {pattern: [pattern names that match]}, only those that match."""
         out = {}
         for p, d in self.patterns.items():
             names = [n for n in d.get(kind, []) if self._contains(full_name, n)]
@@ -77,7 +77,7 @@ def policy_ab():
 
 
 def run(node, policy=None, mlg=None):
-    """Chama o eval_expr com valores por defeito para o que o teste não usa."""
+    """Calls eval_expr with defaults for what the test doesn't use."""
     return eval_expr(node, policy or policy_ab(), mlg or MultiLabelling(),
                      vulns=None, pc=MultiLabel())
 
@@ -110,7 +110,7 @@ class TestIdentifier(unittest.TestCase):
         m.add_source(["A"], "a", 1)
         mlg.set("x", m)
         r = run(ident("x"), mlg=mlg)
-        r.add_source(["A"], "z", 9)               # mexe no resultado
+        r.add_source(["A"], "z", 9)               # changes the result
         self.assertEqual(set(mlg.get("x").labels["A"].sources), {("a", 1)})
 
     def test_variavel_atribuida_com_etiqueta_vazia_nao_e_fonte(self):
@@ -120,7 +120,7 @@ class TestIdentifier(unittest.TestCase):
         self.assertEqual(r.labels, {})
 
     def test_variavel_nunca_atribuida_e_fonte_em_todos_os_padroes(self):
-        r = run(ident("w", line=3))               # w nunca foi atribuída
+        r = run(ident("w", line=3))               # w was never assigned
         self.assertEqual(set(r.labels), {"A", "B"})
         for p in ("A", "B"):
             self.assertEqual(r.labels[p].sources, {("w", 3): FLUXO_INICIAL})
@@ -135,8 +135,8 @@ class TestIdentifier(unittest.TestCase):
 
     def test_variavel_atribuida_cujo_nome_e_fonte_continua_a_ser_fonte(self):
         mlg = MultiLabelling()
-        mlg.set("a", MultiLabel())               # a = "";  (etiqueta vazia)
-        r = run(ident("a", line=4), mlg=mlg)     # lê a na linha 4
+        mlg.set("a", MultiLabel())               # a = "";  (empty label)
+        r = run(ident("a", line=4), mlg=mlg)     # reads a on line 4
         self.assertEqual(r.labels["A"].sources, {("a", 4): FLUXO_INICIAL})
         self.assertNotIn("B", r.labels)
 
@@ -147,11 +147,11 @@ class TestIdentifier(unittest.TestCase):
         mlg.set("a", m)
         r = run(ident("a", line=4), mlg=mlg)
         self.assertEqual(set(r.labels["A"].sources), {("z", 1), ("a", 4)})
-    
+
     def test_variavel_so_atribuida_num_ramo_tambem_e_fonte(self):
         mlg = MultiLabelling()
-        mlg.set("d", MultiLabel())                  # d = "";  só num ramo
-        mlg = mlg.combine(MultiLabelling())         # o outro ramo não atribui d
+        mlg.set("d", MultiLabel())                  # d = "";  only in one branch
+        mlg = mlg.combine(MultiLabelling())         # the other branch does not assign d
         r = run(ident("d", line=2), mlg=mlg)        # e(d);
         for p in ("A", "B"):
             self.assertEqual(r.labels[p].sources, {("d", 2): FLUXO_INICIAL})
@@ -228,7 +228,7 @@ class TestConditional(unittest.TestCase):
 
     def test_dois_literais_nao_tem_fontes(self):
         self.assertEqual(run(conditional(lit(1), lit(2), lit(3))).labels, {})
-    
+
     def test_condicao_entra_como_fluxo_implicito_so_no_padrao_implicit(self):
         r = run(conditional(ident("c", 1), lit(1), lit(2)), policy=policy_implicito())
         self.assertEqual(r.labels["A"].sources, {("c", 1): {(True, frozenset())}})
@@ -240,11 +240,11 @@ class TestConditional(unittest.TestCase):
         self.assertEqual(r.labels["A"].sources[("c", 1)], {(True, frozenset())})
 
 
-# ---------- Robustez ----------
+# ---------- Robustness ----------
 class TestRobustez(unittest.TestCase):
     def test_expressao_fora_do_subconjunto_devolve_etiqueta_vazia(self):
-        # 'i++' (UpdateExpression) está fora do subconjunto: não deve rebentar,
-        # devolve uma etiqueta vazia
+        # 'i++' (UpdateExpression) is out of subset: must not crash,
+        # returns an empty label
         no = {"type": "UpdateExpression", "operator": "++",
               "argument": ident("i"), "prefix": False, "loc": loc(1)}
         self.assertEqual(run(no).labels, {})

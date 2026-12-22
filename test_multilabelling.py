@@ -3,12 +3,12 @@ import unittest
 from multilabel import MultiLabel
 from multilabelling import MultiLabelling
 
-# Correr:  python -m unittest test_multilabelling -v
-# (precisa do label.py e do multilabel.py completos na mesma pasta)
+# Run:  python -m unittest test_multilabelling -v
+# (needs the full label.py and multilabel.py in the same folder)
 
 
 def ml(padrao, nome, linha):
-    """Ajuda para os testes: MultiLabel com uma fonte num padrão."""
+    """Test helper: MultiLabel with one source in a pattern."""
     m = MultiLabel()
     m.add_source([padrao], nome, linha)
     return m
@@ -27,14 +27,14 @@ class TestGetSet(unittest.TestCase):
     def test_set_substitui_o_que_la_estava(self):
         mlg = MultiLabelling()
         mlg.set("x", ml("A", "a", 1))
-        mlg.set("x", ml("B", "b", 2))          # x = outra coisa
+        mlg.set("x", ml("B", "b", 2))          # x = something else
         self.assertEqual(set(mlg.get("x").labels), {"B"})
 
     def test_set_guarda_uma_copia(self):
         mlg = MultiLabelling()
         m = ml("A", "a", 1)
         mlg.set("x", m)
-        m.add_source(["A"], "z", 9)            # mexe no objeto original
+        m.add_source(["A"], "z", 9)            # changes the original object
         self.assertEqual(set(mlg.get("x").labels["A"].sources), {("a", 1)})
 
 
@@ -57,7 +57,7 @@ class TestCopy(unittest.TestCase):
         mlg = MultiLabelling()
         mlg.set("x", ml("A", "a", 1))
         c = mlg.copy()
-        c.get("x").add_source(["A"], "z", 9)   # mexe DENTRO do MultiLabel da cópia
+        c.get("x").add_source(["A"], "z", 9)   # changes inside the copy's MultiLabel
         self.assertEqual(set(mlg.get("x").labels["A"].sources), {("a", 1)})
 
 
@@ -91,7 +91,7 @@ class TestCombine(unittest.TestCase):
 
 
 def estado_talvez():
-    """Estado depois de: if (g) { d = ...; }  (um ramo atribui d, o outro não)."""
+    """State after: if (g) { d = ...; }  (one branch assigns d, the other doesn't)."""
     com = MultiLabelling()
     com.set("d", ml("A", "a", 1))
     sem = MultiLabelling()
@@ -133,10 +133,10 @@ class TestPodeNaoEstarInstanciada(unittest.TestCase):
 
     def test_copy_mantem_a_marca(self):
         self.assertTrue(estado_talvez().copy().may_be_uninstantiated("d"))
-    
+
     def test_a_marca_e_so_da_variavel_certa(self):
-        r = estado_talvez()                 # d pode não estar instanciada
-        r.set("x", ml("A", "a", 1))         # x foi atribuída com certeza
+        r = estado_talvez()                 # d may not be instantiated
+        r.set("x", ml("A", "a", 1))         # x was definitely assigned
         self.assertFalse(r.may_be_uninstantiated("x"))
 
 

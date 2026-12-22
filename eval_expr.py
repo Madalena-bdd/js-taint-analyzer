@@ -1,14 +1,14 @@
-"""eval_expr: percorre uma EXPRESSÃO da AST e devolve o MultiLabel do seu valor.
+"""eval_expr: walks an AST expression and returns the MultiLabel of its value.
 
     eval_expr(node, policy, mlg, vulns, pc) -> MultiLabel
 
-  node    a expressão (um dicionário da AST do esprima, com "type" e "loc")
-  policy  a Policy : diz que nomes são fontes/sanitizadores/sinks
-  mlg     o MultiLabelling: o estado atual (variável -> MultiLabel)
-  vulns   as Vulnerabilities onde se guardam os fluxos ilegais (para os sinks)
-  pc      o MultiLabel das condições à volta (para os sinks e fluxos implícitos)
+  node    the expression (an esprima AST dict, with "type" and "loc")
+  policy  the Policy: says which names are sources/sanitizers/sinks
+  mlg     the MultiLabelling: the current state (variable -> MultiLabel)
+  vulns   the Vulnerabilities where illegal flows are stored (for the sinks)
+  pc      the MultiLabel of the surrounding conditions (for sinks and implicit flows)
 
-Regra de ouro: o que vem de mlg.get() só se LÊ. Se for preciso mexer, copia-se.
+Important rule: whatever comes from mlg.get() is only read; to change it, copy it first.
 """
 
 from multilabel import MultiLabel
@@ -34,37 +34,37 @@ def eval_expr(node, policy, mlg, vulns, pc):
 
 
 def _literal(node):
-    """Um valor escrito no código (42, "abc") não vem de nenhuma fonte."""
+    """A literal in the code (42, "abc") comes from no source."""
     return MultiLabel()
 
 
 def _identifier(node, policy, mlg):
-    """Uma variável.
-    - Já foi atribuída: devolve uma CÓPIA da etiqueta que tem (mesmo que vazia),
-      mais a fonte de cada padrão em que o NOME casa com um source (a linha é a
-      da leitura). Ler um nome que é fonte conta sempre como ler uma fonte.
-    - Nunca foi atribuída: é uma fonte por defeito, em TODOS os padrões.
-      Para cada padrão, se o nome casa com fontes desse padrão, regista-se
-      cada uma pelo nome do padrão; senão, pelo nome completo da variável.
-    A fonte tem a linha onde a variável é LIDA: node["loc"]["start"]["line"].
+    """A variable.
+    - Already assigned: returns a copy of its label (even if empty), plus the
+      source of each pattern whose name matches a source (line = the read line).
+      Reading a name that is a source always counts as reading a source.
+    - Never assigned: it is a default source, in all patterns. For each pattern,
+      if the name matches sources of that pattern, each is reported by the
+      pattern name; otherwise, by the variable's full name.
+    The source has the line where the variable is read: node["loc"]["start"]["line"].
     """
     name = node["name"]
     line = node["loc"]["start"]["line"]
-    atual = mlg.get(name)                        # None se a variável nunca foi atribuída
-    matches = policy.sources_matching(name)      # {padrão: [nomes do padrão que casaram]}
+    atual = mlg.get(name)                        # None if the variable was never assigned
+    matches = policy.sources_matching(name)      # {pattern: [pattern names that matched]}
     if atual is not None:
         ml = atual.copy()
-        for p, nomes in matches.items():               # 1.º: fontes que casam
+        for p, nomes in matches.items():               # 1st: sources that match
             for n in nomes:
                 ml.add_source([p], n, line)
-        if mlg.may_be_uninstantiated(name):           # 2.º: talvez não instanciada
+        if mlg.may_be_uninstantiated(name):           # 2nd: maybe uninitialized
             for p in policy.pattern_names():
                 nomes = matches.get(p) or [name]
                 for n in nomes:
                     ml.add_source([p], n, line)
-        return ml                      # a etiqueta que a variável já tem
+        return ml                      # the label the variable already has
     ml = MultiLabel()
-    for p in policy.pattern_names():             # em TODOS os padrões
+    for p in policy.pattern_names():             # in all patterns
         nomes = matches.get(p) or [name]
         for n in nomes:
             ml.add_source([p], n, line)
@@ -72,17 +72,17 @@ def _identifier(node, policy, mlg):
 
 
 def _member(node, policy, mlg):
-    """a.b.c lido como valor (ex.: x = document.URL).
-    É tratado como uma variável com o nome completo "a.b.c":
-    - se a.b.c já foi atribuído, ou nada foi: é igual a ler a variável "a.b.c"
-      (assim, document.URL nunca atribuído é fonte por defeito, pelo nome completo
-      ou pelo nome do padrão com que casa);
-    - se só um prefixo foi atribuído (ex.: x = c(); y = x.length): o valor vem
-      desse prefixo, mais as fontes do padrão que casam com o nome completo."""
+    """a.b.c read as a value (e.g. x = document.URL).
+    Treated as a variable with the full name "a.b.c":
+    - if a.b.c was assigned, or nothing was: same as reading the variable "a.b.c"
+      (so a never-assigned document.URL is a default source, by its full name or
+      by the pattern name it matches);
+    - if only a prefix was assigned (e.g. x = c(); y = x.length): the value comes
+      from that prefix, plus the pattern sources that match the full name."""
     from member import full_name
     try:
         nome = full_name(node)
-    except NotImplementedError:                   # a[i]: fora do subconjunto, não seguimos
+    except NotImplementedError:                   # a[i]: out of subset, not tracked
         return MultiLabel()
     linha = node["loc"]["start"]["line"]
     prefixo = _prefixo_atribuido(nome, mlg)
@@ -96,10 +96,10 @@ def _member(node, policy, mlg):
 
 
 def _prefixo_atribuido(nome, mlg):
-    """O maior prefixo de `nome` que já foi atribuído, ou None.
-    "a.b.c" com a.b atribuído -> "a.b"."""
+    """The longest prefix of `nome` already assigned, or None.
+    "a.b.c" with a.b assigned -> "a.b"."""
     partes = nome.split(".")
-    for i in range(len(partes), 0, -1):           # do maior para o menor
+    for i in range(len(partes), 0, -1):           # from longest to shortest
         prefixo = ".".join(partes[:i])
         if mlg.get(prefixo) is not None:
             return prefixo
@@ -107,20 +107,20 @@ def _prefixo_atribuido(nome, mlg):
 
 
 def _unary(node, policy, mlg, vulns, pc):
-    """-x, !x: o resultado tem a etiqueta do operando (node["argument"])."""
+    """-x, !x: the result has the operand's label (node["argument"])."""
     return eval_expr(node["argument"], policy, mlg, vulns, pc)
 
 
 def _binary(node, policy, mlg, vulns, pc):
-    """x + y: junta as etiquetas dos dois lados (node["left"], node["right"])."""
+    """x + y: joins the labels of both sides (node["left"], node["right"])."""
     left = eval_expr(node["left"], policy, mlg, vulns, pc)
     right = eval_expr(node["right"], policy, mlg, vulns, pc)
     return MultiLabel.combine(left, right)
 
 
 def _conditional(node, policy, mlg, vulns, pc):
-    """c ? a : b: junta as etiquetas dos dois valores possíveis (node["consequent"] e node["alternate"]).
-    A condição fica para a parte implícita."""
+    """c ? a : b: joins the labels of the two possible values (node["consequent"] and node["alternate"]).
+    The condition goes to the implicit part."""
     from eval_stmt import _pc_implicito
     left = eval_expr(node["consequent"], policy, mlg, vulns, pc)
     right = eval_expr(node["alternate"], policy, mlg, vulns, pc)
@@ -131,37 +131,37 @@ def _conditional(node, policy, mlg, vulns, pc):
 
 
 def _call(node, policy, mlg, vulns, pc):
-    """f(a, b) ou obj.m(a, b) (node["callee"] e node["arguments"]).
-    - o resultado junta as etiquetas dos argumentos e, se for método, do objeto
-    - se a função é fonte (ex.: fs.readFile), o resultado vem dela
-    - se a função é sink, verifica os argumentos sensíveis (+ pc)
-    - se a função é sanitizador, marca o resultado como sanitizado"""
+    """f(a, b) or obj.m(a, b) (node["callee"] and node["arguments"]).
+    - the result joins the labels of the arguments and, if a method, of the object
+    - if the function is a source (e.g. fs.readFile), the result comes from it
+    - if the function is a sink, it checks the sensitive arguments (+ pc)
+    - if the function is a sanitizer, it marks the result as sanitized"""
     callee = node["callee"]
     nome = _nome_callee(callee)
     linha = callee["loc"]["start"]["line"]
 
-    # 1. etiqueta de cada argumento
+    # 1. label of each argument
     args = [eval_expr(a, policy, mlg, vulns, pc) for a in node["arguments"]]
 
-    # 2. resultado: junta todos os argumentos e o objeto (se for método)
+    # 2. result: join all arguments and the object (if a method)
     resultado = MultiLabel()
     for etiqueta in args:
         resultado = resultado.combine(etiqueta)
     if callee["type"] == "MemberExpression":
         resultado = resultado.combine(_objeto(callee["object"], policy, mlg, vulns, pc))
 
-    if nome is None:                              # callee sem nome (arr[0]()): não casa com nada
+    if nome is None:                              # callee with no name (arr[0]()): matches nothing
         return resultado
 
-    # 3. se a própria função é uma fonte (ex.: fs.readFile), o resultado vem dela
+    # 3. if the function itself is a source (e.g. fs.readFile), the result comes from it
     for padrao, nomes in policy.sources_matching(nome).items():
         for n in nomes:
             resultado.add_source([padrao], n, linha)
 
-    # 4. se for sink, regista os fluxos que chegam aos argumentos sensíveis (+ pc)
+    # 4. if a sink, record the flows reaching the sensitive arguments (+ pc)
     _verifica_sink(nome, linha, args, pc, policy, vulns)
 
-    # 5. se for sanitizador, marca o resultado (o pc também passa pelo sanitizador)
+    # 5. if a sanitizer, mark the result (the pc also passes through the sanitizer)
     sanitizadores = policy.sanitizers_matching(nome)
     if sanitizadores:
         resultado = resultado.combine(pc)
@@ -173,51 +173,51 @@ def _call(node, policy, mlg, vulns, pc):
 
 
 def _objeto(obj, policy, mlg, vulns, pc):
-    """A etiqueta do objeto de um método (o `x` de x.trim()).
-    O nome do método (ex.: lib.sanitize) é o nome de uma FUNÇÃO, não uma leitura
-    de variável: por isso um objeto nunca atribuído (lib) não é fonte por defeito
-    (slice oficial 12). Se o objeto, ou um prefixo dele, já foi atribuído, o
-    resultado leva a sua etiqueta (x = c(); y = x.trim() -> y vem de c).
-    As fontes do padrão que casam com o nome do método vêm do passo 3 do _call."""
+    """The label of a method's object (the `x` in x.trim()).
+    The method name (e.g. lib.sanitize) is a function name, not a variable read,
+    so a never-assigned object (lib) is not a default source (official slice 12).
+    If the object, or a prefix of it, was assigned, the result carries its label
+    (x = c(); y = x.trim() -> y comes from c). The pattern sources matching the
+    method name come from step 3 of _call."""
     if obj["type"] in ("Identifier", "MemberExpression") and not obj.get("computed"):
         from member import full_name
         try:
             nome = full_name(obj)
-        except NotImplementedError:               # objeto com [] lá dentro (a[i].b)
+        except NotImplementedError:               # object with [] inside (a[i].b)
             return eval_expr(obj, policy, mlg, vulns, pc)
         prefixo = _prefixo_atribuido(nome, mlg)
         if prefixo is None:
             return MultiLabel()
         return mlg.get(prefixo).copy()
-    return eval_expr(obj, policy, mlg, vulns, pc)  # ex.: f(x).trim()
+    return eval_expr(obj, policy, mlg, vulns, pc)  # e.g. f(x).trim()
 
 
 def _nome_callee(callee):
-    """O nome completo da função chamada: "alert" ou "document.write"."""
+    """The full name of the called function: "alert" or "document.write"."""
     if callee["type"] == "Identifier":
         return callee["name"]
     if callee["type"] == "MemberExpression" and not callee["computed"]:
-        from member import full_name              
+        from member import full_name
         try:
             return full_name(callee)
         except NotImplementedError:
             return None
-    return None                                   # callee fora do subconjunto (ex.: arr[0]())
+    return None                                   # callee out of subset (e.g. arr[0]())
 
 
 def _verifica_sink(nome, linha, args, pc, policy, vulns):
-    """Se `nome` é sink de algum padrão, junta as etiquetas dos argumentos
-    sensíveis com o pc e regista os fluxos ilegais."""
+    """If `nome` is a sink of some pattern, joins the sensitive arguments'
+    labels with the pc and records the illegal flows."""
     for padrao, sinks in policy.sinks_matching(nome).items():
         for sink_nome, posicoes in sinks:
-            if posicoes is None:                  # todos os argumentos são sensíveis
+            if posicoes is None:                  # all arguments are sensitive
                 sensiveis = args
             else:
                 sensiveis = [args[i] for i in posicoes if i < len(args)]
             valor = MultiLabel()
             for etiqueta in sensiveis:
                 valor = valor.combine(etiqueta)
-            valor = valor.combine(pc)             # sink dentro de if/while sujo = implícito
+            valor = valor.combine(pc)             # sink inside a tainted if/while = implicit
             label = valor.labels.get(padrao)
             if label is None:
                 continue

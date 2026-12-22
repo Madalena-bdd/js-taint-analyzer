@@ -5,10 +5,10 @@ import esprima
 from eval_stmt import exec_stmt
 from multilabel import MultiLabel
 from multilabelling import MultiLabelling
-# Correr:  python -m unittest test_call -v
+# Run:  python -m unittest test_call -v
 
 
-# ----- ajudas para os testes -----
+# ----- test helpers -----
 
 class FakePolicy:
 
@@ -79,17 +79,17 @@ LIMPO = (False, frozenset())
 IMPLICITO = (True, frozenset())
 
 
-# ----- chamadas que são sinks -----
+# ----- calls that are sinks -----
 
 class TestCallSink(unittest.TestCase):
     def test_sink_simples(self):
-        # alert(a): a é fonte, alert é sink
+        # alert(a): a is a source, alert is a sink
         pol = FakePolicy({"A": {"sources": ["a"], "sanitizers": [], "sinks": ["alert"]}})
         _, vulns = analisa("alert(a);", pol)
         self.assertEqual(vulns.registos, [("A", ("a", 1), ("alert", 1), LIMPO)])
 
     def test_sink_metodo(self):
-        # document.write(a): sink é um método
+        # document.write(a): sink is a method
         pol = FakePolicy({"A": {"sources": ["a"], "sanitizers": [], "sinks": ["document.write"]}})
         _, vulns = analisa("document.write(a);", pol)
         self.assertEqual(vulns.registos, [("A", ("a", 1), ("document.write", 1), LIMPO)])
@@ -100,39 +100,39 @@ class TestCallSink(unittest.TestCase):
         self.assertEqual(vulns.registos, [])
 
     def test_so_o_argumento_sensivel(self):
-        # setAttribute só é sink no argumento 1 (o segundo)
+        # setAttribute is only a sink on argument 1 (the second)
         pol = FakePolicy({"A": {"sources": ["a", "b"], "sanitizers": [],
                                 "sinks": [{"name": "setAttribute", "args": [1]}]}})
         _, vulns = analisa("el.setAttribute(a, b);", pol)
         self.assertEqual(vulns.registos, [("A", ("b", 1), ("setAttribute", 1), LIMPO)])
 
 
-# ----- o objeto conta para o resultado -----
+# ----- the object counts for the result -----
 
 class TestCallObjeto(unittest.TestCase):
     def test_metodo_leva_a_etiqueta_do_objeto(self):
-        # y = texto.substring(0): o resultado herda a fonte do objeto (texto)
+        # y = texto.substring(0): the result inherits the object's source (texto)
         pol = FakePolicy({"A": {"sources": ["texto"], "sanitizers": [], "sinks": ["out"]}})
         estado, _ = analisa("y = texto.substring(0);\nout = y;", pol)
         self.assertIn(("texto", 1), fontes(estado, "y", "A"))
 
 
-# ----- sanitizador -----
+# ----- sanitizer -----
 
 class TestCallSanitizador(unittest.TestCase):
     def test_sanitizador_marca_o_fluxo(self):
-        # y = escape(a): o a passa por escape; depois out = y regista o fluxo com o sanitizador
+        # y = escape(a): a passes through escape; then out = y records the flow with the sanitizer
         pol = FakePolicy({"A": {"sources": ["a"], "sanitizers": ["escape"], "sinks": ["out"]}})
         _, vulns = analisa("y = escape(a);\nout = y;", pol)
         self.assertEqual(vulns.registos,
                          [("A", ("a", 1), ("out", 2), (False, frozenset({("escape", 1)})))])
 
 
-# ----- sink dentro de if (implícito) -----
+# ----- sink inside an if (implicit) -----
 
 class TestCallImplicito(unittest.TestCase):
     def test_sink_de_chamada_dentro_de_if_sujo(self):
-        # if (c) { alert(1); }: o argumento é limpo, mas depende de c (implícito)
+        # if (c) { alert(1); }: the argument is clean, but depends on c (implicit)
         pol = FakePolicy({"A": {"sources": ["c"], "sanitizers": [], "sinks": ["alert"],
                                 "implicit": "yes"}})
         _, vulns = analisa("if (c) {\nalert(1);\n}", pol)
@@ -141,30 +141,30 @@ class TestCallImplicito(unittest.TestCase):
 
 class TestCallFonte(unittest.TestCase):
     def test_funcao_fonte_suja_o_resultado(self):
-        # c() é uma fonte: o resultado fica contaminado e chega ao sink e
+        # c() is a source: the result becomes tainted and reaches the sink e
         pol = FakePolicy({"A": {"sources": ["c"], "sanitizers": [], "sinks": ["e"]}})
         _, vulns = analisa("b = c();\ne(b);", pol)
         self.assertEqual(vulns.registos, [("A", ("c", 1), ("e", 2), LIMPO)])
 
     def test_funcao_desconhecida_nao_e_fonte(self):
-        # decodeURIComponent não está nos sources: não contamina (decisão #4)
+        # decodeURIComponent is not in sources: no tainting (decision #4)
         pol = FakePolicy({"A": {"sources": ["c"], "sanitizers": [], "sinks": ["e"]}})
         _, vulns = analisa("b = decodeURIComponent(1);\ne(b);", pol)
         self.assertEqual(vulns.registos, [])
 
 
-# ----- Sanitizador dentro de região implícita cobre o pc -----
+# ----- Sanitizer inside an implicit region covers the pc -----
 
 class TestCallSanitizadorImplicito(unittest.TestCase):
     def test_sanitizador_sob_pc_sujo_cobre_o_implicito(self):
-        # dentro de if (b), x = s(c): o s deve sanitizar também o implícito de b
+        # inside if (b), x = s(c): s must also sanitize b's implicit flow
         pol = FakePolicy({"A": {"sources": ["b", "c"], "sanitizers": ["s"],
                                 "sinks": ["out"], "implicit": "yes"}})
         _, vulns = analisa("if (b) {\nx = s(c);\nout = x;\n}", pol)
         regs = set(vulns.registos)
         self.assertIn(("A", ("b", 1), ("out", 3), (True, frozenset({("s", 2)}))), regs)
         self.assertIn(("A", ("c", 2), ("out", 3), (False, frozenset({("s", 2)}))), regs)
-        self.assertIn(("A", ("b", 1), ("out", 3), (True, frozenset())), regs)      
+        self.assertIn(("A", ("b", 1), ("out", 3), (True, frozenset())), regs)
 
 if __name__ == "__main__":
     unittest.main()
