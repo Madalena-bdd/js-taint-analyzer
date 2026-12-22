@@ -48,6 +48,7 @@ def _identifier(node, policy, mlg):
     - Never assigned: it is a default source, in all patterns. For each pattern,
       if the name matches sources of that pattern, each is reported by the
       pattern name; otherwise, by the variable's full name.
+    In both cases it carries the labels of its fields: o.f = c(); e(o) -> c.
     The source has the line where the variable is read: node["loc"]["start"]["line"].
     """
     name = node["name"]
@@ -64,13 +65,21 @@ def _identifier(node, policy, mlg):
                 nomes = matches.get(p) or [name]
                 for n in nomes:
                     ml.add_source([p], n, line)
-        return ml                      # the label the variable already has
+        return ml.combine(_campos(name, mlg))   # the label the variable already has
     ml = MultiLabel()
     for p in policy.pattern_names():             # in all patterns
         nomes = matches.get(p) or [name]
         for n in nomes:
             ml.add_source([p], n, line)
-    return ml
+    return ml.combine(_campos(name, mlg))
+
+
+def _campos(name, mlg):
+    """Joins the labels of the assigned fields of `name`."""
+    r = MultiLabel()
+    for campo in mlg.fields(name):
+        r = r.combine(mlg.get(campo))
+    return r
 
 
 def _member(node, policy, mlg, vulns, pc):
@@ -92,11 +101,11 @@ def _member(node, policy, mlg, vulns, pc):
     if is_nameless(nome):
         ml = eval_expr(node["object"], policy, mlg, vulns, pc)
     else:
-        prefixo = _prefixo_atribuido(nome, mlg)
+        prefixo = mlg.assigned_prefix(nome)
         if prefixo is None or prefixo == nome:
             ml = _identifier({"name": nome, "loc": node["loc"]}, policy, mlg)
             return ml.combine(posicoes)
-        ml = mlg.get(prefixo).copy()
+        ml = mlg.get(prefixo).combine(_campos(nome, mlg))
     for p, nomes in policy.sources_matching(nome).items():
         for n in nomes:
             ml.add_source([p], n, linha)
@@ -119,17 +128,6 @@ def _array(node, policy, mlg, vulns, pc):
         if elemento is not None:                  # [x, , y] has an empty position
             r = r.combine(eval_expr(elemento, policy, mlg, vulns, pc))
     return r
-
-
-def _prefixo_atribuido(nome, mlg):
-    """The longest prefix of `nome` already assigned, or None.
-    "a.b.c" with a.b assigned -> "a.b"."""
-    partes = nome.split(".")
-    for i in range(len(partes), 0, -1):           # from longest to shortest
-        prefixo = ".".join(partes[:i])
-        if mlg.get(prefixo) is not None:
-            return prefixo
-    return None
 
 
 def _unary(node, policy, mlg, vulns, pc):
@@ -211,7 +209,7 @@ def _objeto(obj, policy, mlg, vulns, pc):
         if is_nameless(nome):                     # f().a
             return eval_expr(obj, policy, mlg, vulns, pc)
         posicoes = eval_positions(obj, policy, mlg, vulns, pc)
-        prefixo = _prefixo_atribuido(nome, mlg)
+        prefixo = mlg.assigned_prefix(nome)
         if prefixo is None:
             return posicoes
         return mlg.get(prefixo).combine(posicoes)

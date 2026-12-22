@@ -87,7 +87,8 @@ The operations return new objects; they do not change the ones they receive.
 ## Known limitations
 
 - Unknown constructs are ignored (expression: empty label; statement: unchanged state). May cause false negatives.
-- An array is treated as one variable: `a[0]` and `a[1]` share the same label (possible false positives). `a["b"]` is the same as `a.b`, but `a[k]` is not related to `a.b` (possible false negatives).
+- An array is treated as one variable: `a[0]` and `a[1]` share the same label (possible false positives). `a["b"]` is the same as `a.b`. Reading `a[k]` includes the fields of `a`, but writing `a[k]` does not change `a.b` (possible false negatives).
+- An object carries the labels of its fields when it is read (`f(o)`), but not when one of its methods is called (`o.m()`), to avoid false positives with objects such as `document`.
 - A field of an object with no name (`f().x`) is checked as source and sink, but a value written to it is not remembered.
 - `x++` as a statement does not change the state.
 - A variable that may not have been assigned is treated as a default source (possible false positives).

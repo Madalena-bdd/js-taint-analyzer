@@ -11,7 +11,7 @@
 Returns the MultiLabelling after the statement. Does not change the given mlg.
 """
 
-from eval_expr import _prefixo_atribuido, eval_expr, eval_positions
+from eval_expr import eval_expr, eval_positions
 from member import full_name, is_nameless, positions
 from multilabel import MultiLabel
 
@@ -122,7 +122,7 @@ def _junta(nome, valor, estado):
     """Joins `valor` to what `nome` already had, instead of replacing it.
     If `nome` may be uninstantiated, it stays that way: a[0] = 1 does not assign
     the other elements of a."""
-    prefixo = _prefixo_atribuido(nome, estado)
+    prefixo = estado.assigned_prefix(nome)
     talvez = prefixo is None or estado.may_be_uninstantiated(prefixo)
     if prefixo is not None:
         valor = valor.combine(estado.get(prefixo))
