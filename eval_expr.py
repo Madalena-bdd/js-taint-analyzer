@@ -92,7 +92,7 @@ def _member(node, policy, mlg, vulns, pc):
     if is_nameless(nome):
         ml = eval_expr(node["object"], policy, mlg, vulns, pc)
     else:
-        prefixo = _prefixo_atribuido(nome, mlg)
+        prefixo = mlg.assigned_prefix(nome)
         if prefixo is None or prefixo == nome:
             ml = _identifier({"name": nome, "loc": node["loc"]}, policy, mlg)
             return ml.combine(posicoes)
@@ -119,17 +119,6 @@ def _array(node, policy, mlg, vulns, pc):
         if elemento is not None:                  # [x, , y] has an empty position
             r = r.combine(eval_expr(elemento, policy, mlg, vulns, pc))
     return r
-
-
-def _prefixo_atribuido(nome, mlg):
-    """The longest prefix of `nome` already assigned, or None.
-    "a.b.c" with a.b assigned -> "a.b"."""
-    partes = nome.split(".")
-    for i in range(len(partes), 0, -1):           # from longest to shortest
-        prefixo = ".".join(partes[:i])
-        if mlg.get(prefixo) is not None:
-            return prefixo
-    return None
 
 
 def _unary(node, policy, mlg, vulns, pc):
@@ -211,7 +200,7 @@ def _objeto(obj, policy, mlg, vulns, pc):
         if is_nameless(nome):                     # f().a
             return eval_expr(obj, policy, mlg, vulns, pc)
         posicoes = eval_positions(obj, policy, mlg, vulns, pc)
-        prefixo = _prefixo_atribuido(nome, mlg)
+        prefixo = mlg.assigned_prefix(nome)
         if prefixo is None:
             return posicoes
         return mlg.get(prefixo).combine(posicoes)

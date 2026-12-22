@@ -31,16 +31,30 @@ class MultiLabelling:
             r.map[n] = m.copy()
         return r
 
+    def assigned_prefix(self, name):
+        """The longest prefix of `name` already assigned, or None.
+        "a.b.c" with a.b assigned -> "a.b"."""
+        partes = name.split(".")
+        for i in range(len(partes), 0, -1):       # from longest to shortest
+            prefixo = ".".join(partes[:i])
+            if prefixo in self.map:
+                return prefixo
+        return None
+
     def combine(self, other):
         """Returns a new MultiLabelling with the union, variable by variable
-        (used to join the two branches of an if). Neither of them changes."""
-        r = self.copy()
-        r.maybe = self.maybe | other.maybe | (set(self.map) ^ set(other.map))
-        for n, m in other.map.items():
-            if n in r.map:
-                r.map[n] = r.map[n].combine(m)
-            else:
-                r.map[n] = m.copy()
+        (used to join the two branches of an if). Neither of them changes.
+        A field assigned in only one of them (x.f) has, in the other, the value
+        of its object (x); if there is none, it may be uninstantiated."""
+        r = MultiLabelling()
+        for n in set(self.map) | set(other.map):
+            for estado in (self, other):
+                prefixo = estado.assigned_prefix(n)
+                if prefixo is None or prefixo in estado.maybe:
+                    r.maybe.add(n)
+                if prefixo is not None:
+                    m = estado.map[prefixo]
+                    r.map[n] = r.map[n].combine(m) if n in r.map else m.copy()
         return r
 
     def may_be_uninstantiated(self, name):

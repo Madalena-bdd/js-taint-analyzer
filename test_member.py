@@ -260,5 +260,25 @@ class TestBrackets(unittest.TestCase):
         self.assertEqual(r, set())
 
 
+class TestFieldAssignedInOneBranch(unittest.TestCase):
+    """If the branch does not run, x.f still comes from x."""
+
+    def test_field_keeps_the_value_of_the_object(self):
+        r = analisa('x = c();\nif (1) { x.f = ""; }\ne(x.f);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 3)})
+
+    def test_field_of_a_clean_object_is_not_a_default_source(self):
+        r = analisa('x = "";\nif (1) { x.f = c(); }\ne(x.f);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 3)})
+
+    def test_in_a_while(self):
+        r = analisa('x = c();\nwhile (1) { x.f = ""; }\ne(x.f);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 3)})
+
+    def test_object_never_assigned_is_still_a_default_source(self):
+        r = analisa('if (1) { x.f = ""; }\ne(x.f);', padrao([], ["e"]))
+        self.assertEqual(r, {("x.f", 2, "e", 2)})
+
+
 if __name__ == "__main__":
     unittest.main()
