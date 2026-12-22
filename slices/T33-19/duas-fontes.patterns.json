@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "TWOSOURCES",
+    "sources": ["location", "hash"],
+    "sanitizers": ["clean"],
+    "sinks": ["sink"],
+    "implicit": "no"
+  }
+]

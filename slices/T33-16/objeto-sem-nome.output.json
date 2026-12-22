@@ -1,0 +1,14 @@
+[
+  {
+    "vulnerability": "NAMELESS_1",
+    "source": ["document.URL", 1],
+    "sink": ["innerHTML", 1],
+    "flows": [["explicit", []]]
+  },
+  {
+    "vulnerability": "NAMELESS_2",
+    "source": ["document.URL", 2],
+    "sink": ["setAttribute", 2],
+    "flows": [["explicit", []]]
+  }
+]
