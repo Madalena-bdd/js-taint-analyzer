@@ -154,5 +154,31 @@ class TestNamelessObject(unittest.TestCase):
         self.assertEqual(r, {("c", 1, "e", 2)})
 
 
+class TestAssigningTheObject(unittest.TestCase):
+    """x = e also changes the fields of x: x.f now belongs to the new value."""
+
+    def test_tainted_object_taints_a_clean_field(self):
+        r = analisa('x.f = "";\nx = c();\ne(x.f);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 3)})
+
+    def test_clean_object_cleans_a_tainted_field(self):
+        r = analisa('x.f = c();\nx = "";\ne(x.f);', padrao(["c"], ["e"]))
+        self.assertEqual(r, set())
+
+    def test_field_assigned_after_the_object_keeps_its_value(self):
+        r = analisa('x = c();\nx.f = "";\ne(x.f);', padrao(["c"], ["e"]))
+        self.assertEqual(r, set())
+
+    def test_in_one_branch_only_both_values_are_possible(self):
+        r = analisa('g = 1;\nx.f = c();\nif (g) { x = d(); }\ne(x.f);',
+                    padrao(["c", "d"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 4), ("d", 3, "e", 4)})
+
+    def test_only_whole_segments(self):
+        # xy.f is not a field of x
+        r = analisa('xy.f = c();\nx = "";\ne(xy.f);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 3)})
+
+
 if __name__ == "__main__":
     unittest.main()
