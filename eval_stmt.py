@@ -82,8 +82,16 @@ def _assignment(expr, policy, mlg, vulns, pc):
     """x = e, x += e, obj.field = e (expr["left"] = expr["right"]).
     The target gets the value's label, plus the pc's."""
     alvo = expr["left"]
-    valor = eval_expr(expr["right"], policy, mlg, vulns, pc)
-    if expr["operator"] != "=":                   # +=, -=, ...: the old value stays
+    direita = expr["right"]
+    if direita["type"] == "AssignmentExpression":   # a = b = e: do b = e first
+        mlg = _assignment(direita, policy, mlg, vulns, pc)
+        nome_direita = _nome_do_alvo(direita["left"])
+        valor = mlg.get(nome_direita) if nome_direita is not None else None
+        if valor is None:
+            valor = MultiLabel()
+    else:
+        valor = eval_expr(direita, policy, mlg, vulns, pc)
+    if expr["operator"] != "=":                   # +=, -=, ...: the old value stays   
         antigo = eval_expr(alvo, policy, mlg, vulns, pc)
         valor = valor.combine(antigo)
     valor = valor.combine(pc)                     # implicit flow
