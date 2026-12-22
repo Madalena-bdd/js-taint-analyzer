@@ -107,5 +107,52 @@ class TestObjetoDoMetodo(unittest.TestCase):
         self.assertEqual(r, {("window.location.hash", 1, "document.write", 2)})
 
 
+class TestNamelessObject(unittest.TestCase):
+    """The object is the result of a call, so it has no full name: f().field"""
+
+    def test_name_keeps_the_known_segments(self):
+        self.assertEqual(full_name(expressao("f(1).a.b;")), "().a.b")
+
+    def test_assignment_to_a_field_sink(self):
+        r = analisa('document.getElementById("a").innerHTML = document.URL;',
+                    padrao(["document.URL"], ["innerHTML"]))
+        self.assertEqual(r, {("document.URL", 1, "innerHTML", 1)})
+
+    def test_method_sink(self):
+        r = analisa('document.getElementById("a").setAttribute("href", c());',
+                    padrao(["c"], [{"name": "setAttribute", "args": [1]}]))
+        self.assertEqual(r, {("c", 1, "setAttribute", 1)})
+
+    def test_field_that_is_a_source(self):
+        r = analisa('x = document.getElementById("a").value;\ne(x);',
+                    padrao(["value"], ["e"]))
+        self.assertEqual(r, {("value", 1, "e", 2)})
+
+    def test_field_carries_the_label_of_the_call(self):
+        r = analisa("e(f(c()).a.b);", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 1)})
+
+    def test_method_on_a_nested_field_carries_the_label_of_the_call(self):
+        r = analisa("e(f(c()).a.trim());", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 1)})
+
+    def test_field_is_not_a_default_source(self):
+        r = analisa("e(f().a);", padrao([], ["e"]))
+        self.assertEqual(r, set())
+
+    def test_sink_inside_the_target_is_checked(self):
+        r = analisa("e(c()).x = 1;", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 1)})
+
+    def test_clean_write_does_not_clean_another_object(self):
+        # g("a") and g("b") are different objects: the field is not remembered
+        r = analisa('g(c()).x = "";\ne(g(c()).x);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 2)})
+
+    def test_chained_assignment(self):
+        r = analisa("a = f().x = c();\ne(a);", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 2)})
+
+
 if __name__ == "__main__":
     unittest.main()

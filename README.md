@@ -88,6 +88,7 @@ The operations return new objects; they do not change the ones they receive.
 
 - Unknown constructs are ignored (expression: empty label; statement: unchanged state). May cause false negatives.
 - Bracket access [] (a[i]) is not analysed precisely (treated as an unknown construct, see above).
+- A field of an object with no name (`f().x`) is checked as source and sink, but a value written to it is not remembered.
 - `x++` as a statement does not change the state.
 - A variable that may not have been assigned is treated as a default source (possible false positives).
 - The tool does not evaluate whether a sanitizer is adequate: the flow is still reported, with the list of sanitizers.
