@@ -4,10 +4,10 @@ import tempfile
 import unittest
 
 from policy import Policy, casa
-# Correr:  python -m unittest test_policy -v
+# Run:  python -m unittest test_policy -v
 
 
-# padrões do exemplo do enunciado (secção "Vulnerability patterns")
+# patterns from the spec example (section "Vulnerability patterns")
 PADROES = [
     {
         "vulnerability": "Command Injection",
@@ -26,7 +26,7 @@ PADROES = [
 ]
 
 
-# ----- casar nomes: os exemplos do enunciado, um a um -----
+# ----- matching names: the spec examples, one by one -----
 
 class TestCasa(unittest.TestCase):
     def test_innerHTML(self):
@@ -57,11 +57,11 @@ class TestCasa(unittest.TestCase):
         self.assertTrue(casa("window.location.hash.substring", "window.location"))
 
     def test_segmentos_seguidos(self):
-        # "a.c" não casa com "a.b.c": os segmentos têm de estar seguidos
+        # "a.c" does not match "a.b.c": the segments must be consecutive
         self.assertFalse(casa("a.b.c", "a.c"))
 
 
-# ----- a Policy -----
+# ----- the Policy -----
 
 class TestPolicy(unittest.TestCase):
     def setUp(self):
@@ -83,8 +83,8 @@ class TestPolicy(unittest.TestCase):
         self.assertEqual(p.sources_matching("a"), {"A": ["a"], "B": ["a"]})
 
     def test_varios_nomes_do_mesmo_padrao(self):
-        # enunciado: com as fontes location e hash, ler window.location.hash
-        # dá as DUAS fontes
+        # spec: with the sources location and hash, reading window.location.hash
+        # gives both sources
         p = Policy([{"vulnerability": "A", "sources": ["location", "hash"],
                      "sanitizers": [], "sinks": [], "implicit": "no"}])
         self.assertEqual(p.sources_matching("window.location.hash"),
@@ -115,7 +115,7 @@ class TestPolicy(unittest.TestCase):
         self.assertFalse(self.policy.is_implicit("Command Injection"))
 
     def test_nao_altera_os_padroes(self):
-        # mexer no que a Policy devolve não pode estragar a Policy
+        # changing what the Policy returns must not break the Policy
         self.policy.sinks_matching("element.setAttribute")["DOM XSS"][0][1].append(7)
         self.assertEqual(self.policy.sinks_matching("element.setAttribute"),
                          {"DOM XSS": [("setAttribute", [1])]})

@@ -1,7 +1,7 @@
 import unittest
 
 from label import Label
-# Correr:  python -m unittest test_label -v
+# Run:  python -m unittest test_label -v
 
 
 class TestAddSource(unittest.TestCase):
@@ -20,7 +20,7 @@ class TestAddSource(unittest.TestCase):
     def test_fontes_diferentes_sao_chaves_diferentes(self):
         l = Label()
         l.add_source("a", 1)
-        l.add_source("a", 2)  # mesma nome, outra linha
+        l.add_source("a", 2)  # same name, different line
         l.add_source("b", 2)
         self.assertEqual(set(l.sources), {("a", 1), ("a", 2), ("b", 2)})
 
@@ -79,8 +79,8 @@ class TestCopy(unittest.TestCase):
         l = Label()
         l.add_source("a", 1)
         c = l.copy()
-        c.add_source("b", 2)                       # nova chave na cópia
-        c.sources[("a", 1)].add((True, frozenset()))  # novo fluxo na cópia
+        c.add_source("b", 2)                       # new key in the copy
+        c.sources[("a", 1)].add((True, frozenset()))  # new flow in the copy
         self.assertEqual(l.sources, {("a", 1): {(False, frozenset())}})
 
 

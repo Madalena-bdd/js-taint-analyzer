@@ -7,11 +7,11 @@ from policy import Policy
 from eval_stmt import exec_stmt
 from multilabel import MultiLabel
 from multilabelling import MultiLabelling
-# Correr:  python -m unittest test_member -v
+# Run:  python -m unittest test_member -v
 
 
 def expressao(codigo):
-    """A AST da primeira expressão de `codigo` (ex.: "a.b.c;")."""
+    """The AST of the first expression of `codigo` (e.g. "a.b.c;")."""
     return esprima.parseScript(codigo, loc=True).toDict()["body"][0]["expression"]
 
 
@@ -22,7 +22,7 @@ def padrao(sources, sinks, sanitizers=()):
 
 
 class Registos:
-    """Guarda só os pares (fonte, sink); não depende de vulnerabilities.py."""
+    """Keeps only the (source, sink) pairs; does not depend on vulnerabilities.py."""
     def __init__(self):
         self.pares = set()
 
@@ -49,7 +49,7 @@ class TestFullName(unittest.TestCase):
                          "window.location.hash")
 
     def test_metodo(self):
-        # o callee de uma chamada: o nome do método inclui o objeto
+        # the callee of a call: the method name includes the object
         self.assertEqual(full_name(expressao("a.b.c();")["callee"]), "a.b.c")
 
     def test_this(self):
@@ -68,7 +68,7 @@ class TestLerCampo(unittest.TestCase):
         self.assertEqual(r, {("document.URL", 1, "document.write", 2)})
 
     def test_fonte_curta_casa_com_o_campo(self):
-        # a fonte "location" casa com window.location.hash
+        # the source "location" matches window.location.hash
         r = analisa("x = window.location.hash;\ne(x);", padrao(["location"], ["e"]))
         self.assertEqual(r, {("location", 1, "e", 2)})
 
@@ -85,14 +85,14 @@ class TestLerCampo(unittest.TestCase):
         self.assertEqual(r, set())
 
     def test_campo_de_variavel_atribuida_vem_da_variavel(self):
-        # x = c(); e(x.length): x.length depende de x
+        # x = c(); e(x.length): x.length depends on x
         r = analisa("x = c();\ne(x.length);", padrao(["c"], ["e"]))
         self.assertEqual(r, {("c", 1, "e", 2)})
 
 
 class TestObjetoDoMetodo(unittest.TestCase):
     def test_objeto_nunca_atribuido_nao_e_fonte(self):
-        # slice 12: c = lib.sanitize(a) -> lib é o nome de uma função, não uma leitura
+        # slice 12: c = lib.sanitize(a) -> lib is a function name, not a read
         r = analisa("c = lib.sanitize(1);\ne(c);", padrao([], ["e"]))
         self.assertEqual(r, set())
 
@@ -101,7 +101,7 @@ class TestObjetoDoMetodo(unittest.TestCase):
         self.assertEqual(r, {("c", 1, "e", 3)})
 
     def test_metodo_de_uma_fonte_e_fonte(self):
-        # o exemplo do enunciado: window.location.hash.substring(...)
+        # the example from the spec: window.location.hash.substring(...)
         r = analisa("name = window.location.hash.substring(8);\ndocument.write(name);",
                     padrao(["window.location.hash"], ["document.write"]))
         self.assertEqual(r, {("window.location.hash", 1, "document.write", 2)})

@@ -1,25 +1,25 @@
-"""Label: a história de uma variável para UM padrão.
+"""Label: the history of a variable for one pattern.
 
-Estrutura:  fonte -> conjunto de fluxos
-  fonte = (nome, linha)                       ex.: ("window.location.hash", 1)
-  fluxo = (é_implícito, sanitizadores)        ex.: (False, frozenset({("DOMPurify.sanitize", 3)}))
+Structure:  source -> set of flows
+  source = (name, line)                       e.g. ("window.location.hash", 1)
+  flow = (is_implicit, sanitizers)            e.g. (False, frozenset({("DOMPurify.sanitize", 3)}))
 """
 
 
 class Label:
     def __init__(self):
-        self.sources = {}  # fonte -> conjunto de fluxos
+        self.sources = {}  # source -> set of flows
 
     def add_source(self, name, line):
-        """Regista a fonte (name, line) com um fluxo explícito e sem sanitizadores.
-        Se a fonte já existir, mantém os fluxos que lá estão."""
+        """Records the source (name, line) with an explicit flow and no sanitizers.
+        If the source already exists, keeps the flows already there."""
         pos = (name, line)
         flows = self.sources.setdefault(pos, set())
         flows.add((False, frozenset()))
 
     def add_sanitizer(self, name, line):
-        """Devolve um Label NOVO onde todos os fluxos passam também pelo
-        sanitizador (name, line). Este Label não muda."""
+        """Returns a new Label where every flow also passes through the
+        sanitizer (name, line). This Label does not change."""
         r = Label()
         for pos, flows in self.sources.items():
             novos = set()
@@ -29,22 +29,22 @@ class Label:
         return r
 
     def combine(self, other):
-        """Devolve um Label NOVO com a união dos fluxos de self e de other,
-        fonte a fonte. Nenhum dos dois muda."""
+        """Returns a new Label with the union of the flows of self and other,
+        source by source. Neither of them changes."""
         r = self.copy()
         for pos, flows in other.sources.items():
             r.sources.setdefault(pos, set()).update(flows)
         return r
 
     def copy(self):
-        """Devolve um Label NOVO igual a este, completamente independente."""
+        """Returns a new Label equal to this one, completely independent."""
         r = Label()
         r.sources = {pos: set(f) for pos, f in self.sources.items()}
         return r
 
     def mark_implicit(self):
-        """Devolve um Label NOVO onde todos os fluxos são implícitos
-        (mantendo os sanitizadores). Este Label não muda."""
+        """Returns a new Label where every flow is implicit (keeping the
+        sanitizers). This Label does not change."""
         r = Label()
         for pos, flows in self.sources.items():
             novos = set()

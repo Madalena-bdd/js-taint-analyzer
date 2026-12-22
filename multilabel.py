@@ -1,8 +1,8 @@
-"""MultiLabel: um Label por padrão.
+"""MultiLabel: one Label per pattern.
 
-Estrutura:  nome do padrão -> Label
-Só existe entrada para os padrões em que alguma coisa chegou à variável.
-Um padrão sem entrada equivale a "nada a registar".
+Structure:  pattern name -> Label
+There is only an entry for the patterns where something reached the variable.
+A pattern with no entry means "nothing to record".
 """
 
 from label import Label
@@ -10,20 +10,20 @@ from label import Label
 
 class MultiLabel:
     def __init__(self):
-        self.labels = {}  # nome do padrão -> Label
+        self.labels = {}  # pattern name -> Label
 
     def add_source(self, patterns, name, line):
-        """`patterns` = nomes dos padrões que têm `name` como fonte (é o que a
-        Policy devolve). Para cada um, regista a fonte (name, line)."""
+        """`patterns` = names of the patterns that have `name` as a source (what
+        the Policy returns). For each one, records the source (name, line)."""
         for p in patterns:
             label = self.labels.setdefault(p, Label())
             label.add_source(name, line)
 
     def add_sanitizer(self, patterns, name, line):
-        """`patterns` = nomes dos padrões que têm `name` como sanitizador.
-        Devolve um MultiLabel NOVO: nos padrões de `patterns` que já têm Label,
-        aplica o sanitizador; os restantes ficam iguais (e não se criam Labels
-        novos). Este MultiLabel não muda."""
+        """`patterns` = names of the patterns that have `name` as a sanitizer.
+        Returns a new MultiLabel: in the patterns of `patterns` that already
+        have a Label, applies the sanitizer; the rest stay the same (and no new
+        Labels are created). This MultiLabel does not change."""
         r = MultiLabel()
         for p, label in self.labels.items():
             if p in patterns:
@@ -33,8 +33,8 @@ class MultiLabel:
         return r
 
     def combine(self, other):
-        """Devolve um MultiLabel NOVO com a união, padrão a padrão.
-        Nenhum dos dois muda."""
+        """Returns a new MultiLabel with the union, pattern by pattern.
+        Neither of them changes."""
         r = self.copy()
         for p, label in other.labels.items():
             if p in r.labels:
@@ -44,14 +44,14 @@ class MultiLabel:
         return r
 
     def copy(self):
-        """Devolve um MultiLabel NOVO, completamente independente."""
+        """Returns a new MultiLabel, completely independent."""
         r = MultiLabel()
         for p, label in self.labels.items():
             r.labels[p] = label.copy()
         return r
 
     def mark_implicit(self):
-        """Devolve um MultiLabel NOVO onde todos os fluxos são implícitos."""
+        """Returns a new MultiLabel where every flow is implicit."""
         r = MultiLabel()
         for p, label in self.labels.items():
             r.labels[p] = label.mark_implicit()

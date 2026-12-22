@@ -1,21 +1,21 @@
-"""Policy: os padrões de vulnerabilidade e as perguntas sobre nomes.
+"""Policy: the vulnerability patterns and the questions about names.
 
-Responde a perguntas do tipo "este nome é fonte / sanitizador / sink de que
-padrões?", usando a regra de casar nomes do enunciado (secção "Vulnerability
-patterns"): um nome do padrão casa com todo o nome completo que o contém como
-sequência de SEGMENTOS INTEIROS (separados por pontos).
+Answers questions like "is this name a source / sanitizer / sink of which
+patterns?", using the name-matching rule from the spec (section "Vulnerability
+patterns"): a pattern name matches every full name that contains it as a
+sequence of whole segments (separated by dots).
 
     casa("window.location.hash", "location.hash")  -> True
     casa("isURL", "URL")                           -> False
 
-Formato de cada padrão, tal como vem no JSON:
+Format of each pattern, as it comes in the JSON:
     {"vulnerability": "DOM XSS",
      "sources":    ["document.URL", ...],
      "sanitizers": ["DOMPurify.sanitize", ...],
      "sinks":      ["document.write", {"name": "setAttribute", "args": [1]}],
      "implicit":   "yes"}
 
-Usada por eval_expr.py e eval_stmt.py através de:
+Used by eval_expr.py and eval_stmt.py through:
     pattern_names(), sources_matching(nome), sanitizers_matching(nome),
     sinks_matching(nome), is_implicit(padrao)
 """
@@ -24,13 +24,13 @@ import json
 
 
 def casa(nome_completo, nome_padrao):
-    """True se nome_padrao aparece em nome_completo como sequência de
-    segmentos inteiros. Ex.: "document.write" casa com "window.document.write",
-    mas não com "w.write" nem com "write"."""
+    """True if nome_padrao appears in nome_completo as a sequence of whole
+    segments. E.g. "document.write" matches "window.document.write", but not
+    "w.write" nor "write"."""
     completo = nome_completo.split(".")   # "a.b.c" -> ["a", "b", "c"]
     procura = nome_padrao.split(".")
     n = len(procura)
-    # experimenta cada posição onde a sequência pode começar
+    # try each position where the sequence can start
     for i in range(len(completo) - n + 1):
         if completo[i:i + n] == procura:
             return True
@@ -39,36 +39,36 @@ def casa(nome_completo, nome_padrao):
 
 class Policy:
     def __init__(self, padroes):
-        """`padroes` é a LISTA de padrões lida do JSON (cada um um dicionário).
-        Guarda-os por nome; o enunciado garante que os nomes são únicos."""
-        self.padroes = {}                         # nome do padrão -> dicionário
+        """`padroes` is the list of patterns read from the JSON (each one a dict).
+        Stores them by name; the spec guarantees the names are unique."""
+        self.padroes = {}                         # pattern name -> dict
         for p in padroes:
             self.padroes[p["vulnerability"]] = p
 
     @classmethod
     def from_file(cls, caminho):
-        """Cria a Policy a partir do ficheiro JSON de padrões."""
+        """Creates the Policy from the JSON patterns file."""
         with open(caminho) as f:
             return cls(json.load(f))
 
     def pattern_names(self):
-        """Os nomes de todos os padrões, ex.: ["A", "B"]."""
+        """The names of all patterns, e.g. ["A", "B"]."""
         return list(self.padroes)
 
     def sources_matching(self, nome_completo):
-        """{padrão: [fontes do padrão que casam com nome_completo]}.
-        Só aparecem os padrões em que algum nome casou."""
+        """{pattern: [the pattern's sources that match nome_completo]}.
+        Only the patterns where some name matched appear."""
         return self._casam("sources", nome_completo)
 
     def sanitizers_matching(self, nome_completo):
-        """{padrão: [sanitizadores do padrão que casam com nome_completo]}."""
+        """{pattern: [the pattern's sanitizers that match nome_completo]}."""
         return self._casam("sanitizers", nome_completo)
 
     def sinks_matching(self, nome_completo):
-        """{padrão: [(nome_do_sink, args)]}.
-        Um sink no JSON é uma string ("document.write": todos os argumentos
-        são sensíveis -> args = None) ou um objeto {"name": ..., "args": [...]}
-        (só essas posições, contadas a partir de 0, são sensíveis)."""
+        """{pattern: [(sink_name, args)]}.
+        A sink in the JSON is a string ("document.write": all arguments are
+        sensitive -> args = None) or an object {"name": ..., "args": [...]}
+        (only those positions, counted from 0, are sensitive)."""
         r = {}
         for padrao, p in self.padroes.items():
             encontrados = []
@@ -84,11 +84,11 @@ class Policy:
         return r
 
     def is_implicit(self, padrao):
-        """True se o padrão quer os fluxos implícitos ("implicit": "yes")."""
+        """True if the pattern wants implicit flows ("implicit": "yes")."""
         return self.padroes[padrao].get("implicit") == "yes"
 
     def _casam(self, tipo, nome_completo):
-        """Para "sources" ou "sanitizers": {padrão: [nomes do padrão que casam]}."""
+        """For "sources" or "sanitizers": {pattern: [the pattern's names that match]}."""
         r = {}
         for padrao, p in self.padroes.items():
             nomes = [n for n in p.get(tipo, []) if casa(nome_completo, n)]
