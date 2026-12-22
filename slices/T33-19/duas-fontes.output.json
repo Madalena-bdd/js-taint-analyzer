@@ -1,0 +1,26 @@
+[
+  {
+    "vulnerability": "TWOSOURCES_1",
+    "source": ["location", 1],
+    "sink": ["sink", 2],
+    "flows": [["explicit", []]]
+  },
+  {
+    "vulnerability": "TWOSOURCES_2",
+    "source": ["hash", 1],
+    "sink": ["sink", 2],
+    "flows": [["explicit", []]]
+  },
+  {
+    "vulnerability": "TWOSOURCES_3",
+    "source": ["location", 1],
+    "sink": ["sink", 3],
+    "flows": [["explicit", [["clean", 3]]]]
+  },
+  {
+    "vulnerability": "TWOSOURCES_4",
+    "source": ["hash", 1],
+    "sink": ["sink", 3],
+    "flows": [["explicit", [["clean", 3]]]]
+  }
+]

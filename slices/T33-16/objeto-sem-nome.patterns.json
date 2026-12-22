@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "NAMELESS",
+    "sources": ["document.URL"],
+    "sanitizers": [],
+    "sinks": ["innerHTML", {"name": "setAttribute", "args": [1]}],
+    "implicit": "no"
+  }
+]
