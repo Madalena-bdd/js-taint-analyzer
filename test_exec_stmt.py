@@ -303,14 +303,14 @@ class TestRobustez(unittest.TestCase):
         self.assertEqual(fontes(estado, "y", "A"), {("a", 2)})
 
     def test_leitura_com_indice_nao_rebenta(self):
-        # x = a[0]: bracket access [] out of subset, does not crash
+        # x = a[0]: bracket access [] reads the whole array
         estado, _ = analisa("x = a[0];\ny = a;")
         self.assertEqual(fontes(estado, "y", "A"), {("a", 2)})
 
     def test_alvo_com_indice_nao_rebenta(self):
-        # a[0] = b: target with [], does not crash; moves on to the next statement
+        # a[0] = b: b reaches the array; a was never assigned, so it is still a source
         estado, _ = analisa("a[0] = b;\ny = a;")
-        self.assertEqual(fontes(estado, "y", "A"), {("a", 2)})
+        self.assertEqual(fontes(estado, "y", "A"), {("a", 2), ("b", 1)})
 
     def test_callee_com_indice_nao_rebenta(self):
         # arr[0](): callee with no name, does not crash

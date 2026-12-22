@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "STRING",
+    "sources": ["document.URL"],
+    "sanitizers": [],
+    "sinks": ["document.write", "innerHTML"],
+    "implicit": "no"
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "vulnerability": "INDEX_1",
+    "source": ["readLine", 2],
+    "sink": ["log", 4],
+    "flows": [["explicit", []]]
+  },
+  {
+    "vulnerability": "INDEX_2",
+    "source": ["readLine", 2],
+    "sink": ["log", 6],
+    "flows": [["explicit", [["escape", 6]]]]
+  }
+]
