@@ -35,8 +35,9 @@ class Vulnerabilities:
         resultado = []
         contador = {}                              # pattern -> last number used
         for padrao, fonte, sink in sorted(self.registos):
-            contador[padrao] = contador.get(padrao, 0) + 1
+            contador[padrao] = contador.get(padrao, 0) + 1   # A_1, A_2, B_1, ...
             fluxos = self.registos[(padrao, fonte, sink)]
+            # one object of the output; a new output key goes here
             resultado.append({
                 "vulnerability": f"{padrao}_{contador[padrao]}",
                 "source": [fonte[0], fonte[1]],
@@ -50,4 +51,5 @@ def _fluxo_para_json(fluxo):
     """(True, frozenset({("s", 3)}))  ->  ["implicit", [["s", 3]]]"""
     implicito, sanitizadores = fluxo
     tipo = "implicit" if implicito else "explicit"
+    # sorted() turns the frozenset into a list: JSON has no sets
     return [tipo, sorted([nome, linha] for nome, linha in sanitizadores)]

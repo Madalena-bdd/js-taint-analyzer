@@ -24,6 +24,7 @@ class Label:
         for pos, flows in self.sources.items():
             novos = set()
             for implicito, sans in flows:
+                # | creates a new frozenset; the same sanitizer in another line is another flow
                 novos.add((implicito, sans | {(name, line)}))
             r.sources[pos] = novos
         return r

@@ -15,23 +15,25 @@ from multilabel import MultiLabel
 
 
 def eval_expr(node, policy, mlg, vulns, pc):
+    # one "if" per esprima node type; a new expression goes here + a _name function
     kind = node["type"]
     if kind == "Literal":
-        return _literal(node)
+        return _literal(node)                     # 42, "abc"
     if kind == "Identifier":
-        return _identifier(node, policy, mlg)
+        return _identifier(node, policy, mlg)     # x
     if kind == "UnaryExpression":
-        return _unary(node, policy, mlg, vulns, pc)
+        return _unary(node, policy, mlg, vulns, pc)  # -x, !x
     if kind in ("BinaryExpression", "LogicalExpression"):
-        return _binary(node, policy, mlg, vulns, pc)
+        return _binary(node, policy, mlg, vulns, pc)  # x + y, x == y, x && y
     if kind == "ConditionalExpression":
-        return _conditional(node, policy, mlg, vulns, pc)
+        return _conditional(node, policy, mlg, vulns, pc)  # c ? a : b
     if kind == "CallExpression":
-        return _call(node, policy, mlg, vulns, pc)
+        return _call(node, policy, mlg, vulns, pc)  # f(x), a.m(x)
     if kind == "MemberExpression":
-        return _member(node, policy, mlg, vulns, pc)
+        return _member(node, policy, mlg, vulns, pc)  # a.b, a[i]
     if kind == "ArrayExpression":
-        return _array(node, policy, mlg, vulns, pc)
+        return _array(node, policy, mlg, vulns, pc)  # [x, y]
+    # not handled: x++ (UpdateExpression), {k: v} (ObjectExpression), `${x}` (TemplateLiteral)
     return MultiLabel()
 
 
@@ -98,13 +100,14 @@ def _member(node, policy, mlg, vulns, pc):
     nome = full_name(node)
     posicoes = eval_positions(node, policy, mlg, vulns, pc)
     linha = node["loc"]["start"]["line"]
-    if is_nameless(nome):
+    if is_nameless(nome):                         # f(x).value
         ml = eval_expr(node["object"], policy, mlg, vulns, pc)
     else:
         prefixo = mlg.assigned_prefix(nome)
-        if prefixo is None or prefixo == nome:
+        if prefixo is None or prefixo == nome:    # nothing assigned, or a.b.c itself
             ml = _identifier({"name": nome, "loc": node["loc"]}, policy, mlg)
             return ml.combine(posicoes)
+        # only a prefix assigned: x = c(); y = x.length
         ml = mlg.get(prefixo).combine(_campos(nome, mlg))
     for p, nomes in policy.sources_matching(nome).items():
         for n in nomes:
@@ -149,7 +152,7 @@ def _conditional(node, policy, mlg, vulns, pc):
     left = eval_expr(node["consequent"], policy, mlg, vulns, pc)
     right = eval_expr(node["alternate"], policy, mlg, vulns, pc)
     test = eval_expr(node["test"], policy, mlg, vulns, pc)
-    implicito = _pc_implicito(test, policy)
+    implicito = _pc_implicito(test, policy)       # c only chooses the value: implicit
     valores = MultiLabel.combine(left, right)
     return MultiLabel.combine(implicito, valores)
 
@@ -210,7 +213,7 @@ def _objeto(obj, policy, mlg, vulns, pc):
             return eval_expr(obj, policy, mlg, vulns, pc)
         posicoes = eval_positions(obj, policy, mlg, vulns, pc)
         prefixo = mlg.assigned_prefix(nome)
-        if prefixo is None:
+        if prefixo is None:                       # lib.sanitize(a): lib is not a source
             return posicoes
         return mlg.get(prefixo).combine(posicoes)
     return eval_expr(obj, policy, mlg, vulns, pc)  # e.g. f(x).trim()
@@ -235,14 +238,16 @@ def _verifica_sink(nome, linha, args, pc, policy, vulns):
             if posicoes is None:                  # all arguments are sensitive
                 sensiveis = args
             else:
+                # the call may have fewer arguments than the pattern says
                 sensiveis = [args[i] for i in posicoes if i < len(args)]
             valor = MultiLabel()
             for etiqueta in sensiveis:
                 valor = valor.combine(etiqueta)
             valor = valor.combine(pc)             # sink inside a tainted if/while = implicit
             label = valor.labels.get(padrao)
-            if label is None:
+            if label is None:                     # nothing tainted in this pattern
                 continue
+            # one record per source and per different flow
             for fonte, fluxos in label.sources.items():
                 for fluxo in fluxos:
                     vulns.add(padrao, fonte, (sink_nome, linha), fluxo)

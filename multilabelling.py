@@ -54,6 +54,7 @@ class MultiLabelling:
         for n in set(self.map) | set(other.map):
             for estado in (self, other):
                 prefixo = estado.assigned_prefix(n)
+                # not assigned on this side: if (c) { x = 1; } e(x);
                 if prefixo is None or prefixo in estado.maybe:
                     r.maybe.add(n)
                 if prefixo is not None:

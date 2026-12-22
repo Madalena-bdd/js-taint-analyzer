@@ -32,7 +32,7 @@ def casa(nome_completo, nome_padrao):
     n = len(procura)
     # try each position where the sequence can start
     for i in range(len(completo) - n + 1):
-        if completo[i:i + n] == procura:
+        if completo[i:i + n] == procura:          # whole segments: "URL" is not "isURL"
             return True
     return False
 
@@ -73,12 +73,12 @@ class Policy:
         for padrao, p in self.padroes.items():
             encontrados = []
             for sink in p.get("sinks", []):
-                if isinstance(sink, str):
+                if isinstance(sink, str):         # "document.write"
                     nome, args = sink, None
-                else:
+                else:                             # {"name": "setAttribute", "args": [1]}
                     nome, args = sink["name"], list(sink["args"])
                 if casa(nome_completo, nome):
-                    encontrados.append((nome, args))
+                    encontrados.append((nome, args))   # name as in the pattern, not in the code
             if encontrados:
                 r[padrao] = encontrados
         return r
@@ -91,6 +91,7 @@ class Policy:
         """For "sources" or "sanitizers": {pattern: [the pattern's names that match]}."""
         r = {}
         for padrao, p in self.padroes.items():
+            # there may be more than one: "location" and "hash" in window.location.hash
             nomes = [n for n in p.get(tipo, []) if casa(nome_completo, n)]
             if nomes:
                 r[padrao] = nomes
