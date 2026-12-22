@@ -91,3 +91,4 @@ The operations return new objects; they do not change the ones they receive.
 - `x++` as a statement does not change the state.
 - A variable that may not have been assigned is treated as a default source (possible false positives).
 - The tool does not evaluate whether a sanitizer is adequate: the flow is still reported, with the list of sanitizers.
+- Assignments nested inside other expressions (e.g. `if ((x = src()))`, `f(x = src())`) are not followed: the assigned variable is treated as never assigned. Chained assignments (`a = b = src()`) are supported.
