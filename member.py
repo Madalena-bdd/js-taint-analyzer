@@ -29,12 +29,12 @@ JS_NAME = re.compile(r"[A-Za-z_$][\w$]*")
 
 def full_name(node):
     kind = node["type"]
-    if kind == "Identifier":
+    if kind == "Identifier":                      # x
         return node["name"]
     if kind == "ThisExpression":                  # this.x
         return "this"
     if kind == "MemberExpression":
-        try:
+        try:                                      # recursive: a.b.c -> name of a.b + ".c"
             objeto = full_name(node["object"])
         except NotImplementedError:               # f().b: object with no name
             objeto = NAMELESS
@@ -48,12 +48,12 @@ def full_name(node):
 def field_name(node):
     """The accessed field: "b" in a.b and in a["b"]; None in a[i] and a[0]."""
     prop = node["property"]
-    if not node["computed"]:
+    if not node["computed"]:                      # computed is True with []
         return prop["name"]
     if prop["type"] == "Literal" and isinstance(prop["value"], str) \
             and JS_NAME.fullmatch(prop["value"]):
         return prop["value"]
-    return None
+    return None                                   # a[i], a[0], a["b.c"]
 
 
 def positions(node):
@@ -62,7 +62,7 @@ def positions(node):
     while node["type"] == "MemberExpression":
         if field_name(node) is None:
             r.append(node["property"])
-        node = node["object"]
+        node = node["object"]                     # from right to left: a[i].b[j], a[i].b, a[i]
     return r
 
 

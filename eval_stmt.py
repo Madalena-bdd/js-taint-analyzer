@@ -17,19 +17,21 @@ from multilabel import MultiLabel
 
 
 def exec_stmt(node, policy, mlg, vulns, pc):
+    # one "if" per esprima node type; a new statement goes here + a _name function
     kind = node["type"]
     if kind in ("Program", "BlockStatement"):
-        return _block(node, policy, mlg, vulns, pc)
+        return _block(node, policy, mlg, vulns, pc)       # { s1; s2; }
     if kind == "ExpressionStatement":
-        return _expression(node, policy, mlg, vulns, pc)
+        return _expression(node, policy, mlg, vulns, pc)  # f(x);  x = y;
     if kind == "IfStatement":
-        return _if(node, policy, mlg, vulns, pc)
+        return _if(node, policy, mlg, vulns, pc)          # if (c) {} else {}
     if kind == "WhileStatement":
-        return _while(node, policy, mlg, vulns, pc)
+        return _while(node, policy, mlg, vulns, pc)       # while (c) {}
     if kind == "DoWhileStatement":
-        return _do_while(node, policy, mlg, vulns, pc)
+        return _do_while(node, policy, mlg, vulns, pc)    # do {} while (c);
     if kind == "ForStatement":
-        return _for(node, policy, mlg, vulns, pc)
+        return _for(node, policy, mlg, vulns, pc)         # for (i; c; u) {}
+    # not handled: switch, break, for...in, function, let/const/var
     return mlg.copy()
 
 
@@ -58,6 +60,7 @@ def _if(node, policy, mlg, vulns, pc):
     """if (node["test"]) node["consequent"] else node["alternate"].
     Each branch runs from the same state and at the end the two are joined."""
     teste = eval_expr(node["test"], policy, mlg, vulns, pc)
+    # pc of the branches = outer pc (nested ifs) + this condition
     pc_dentro = pc.combine(_pc_implicito(teste, policy))
 
     estado_if = exec_stmt(node["consequent"], policy, mlg, vulns, pc_dentro)
@@ -66,6 +69,7 @@ def _if(node, policy, mlg, vulns, pc):
         estado_else = exec_stmt(alternate, policy, mlg, vulns, pc_dentro)
     else:                                         # if with no else: the state stays the same
         estado_else = mlg.copy()
+    # either branch may run; after the if we are back to the outer pc
     return estado_if.combine(estado_else)
 
 
@@ -114,7 +118,7 @@ def _assignment(expr, policy, mlg, vulns, pc):
     if positions(alvo):                           # a[i] = e: the other elements stay
         _junta(nome, valor, estado)
     else:
-        estado.set(nome, valor)
+        estado.set(nome, valor)                   # x = "": the old label is lost (x is clean)
     return estado
 
 
@@ -158,7 +162,9 @@ def _while(node, policy, mlg, vulns, pc):
     Repeats the body analysis until the state stops changing (fixed point).
     The final state includes the case where the body never runs."""
     estado = mlg.copy()
+    # always ends: labels only grow, and sources and sanitizers are finite
     while True:
+        # the test is evaluated again: the body may have changed its variables
         teste = eval_expr(node["test"], policy, estado, vulns, pc)
         pc_dentro = pc.combine(_pc_implicito(teste, policy))
 
@@ -205,9 +211,10 @@ def _for(node, policy, mlg, vulns, pc):
 
     corpo = [node["body"]]
     if node.get("update") is not None:
-        corpo.append(_instrucao(node["update"]))
+        corpo.append(_instrucao(node["update"]))   # i = i + 1 runs after the body
     bloco = {"type": "BlockStatement", "body": corpo}
 
+    # for (;;) has no test: use the literal true, which has no source
     teste = node.get("test") or {"type": "Literal", "value": True, "loc": node["loc"]}
     while_equivalente = {"type": "WhileStatement", "test": teste, "body": bloco}
     return _while(while_equivalente, policy, estado, vulns, pc)
