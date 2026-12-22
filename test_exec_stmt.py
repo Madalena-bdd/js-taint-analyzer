@@ -125,6 +125,12 @@ class TestAtribuicao(unittest.TestCase):
         estado, _ = analisa("x = a;\nx += b;")
         self.assertEqual(fontes(estado, "x", "A"), {("a", 1), ("b", 2)})
 
+    def test_atribuicao_encadeada_contamina_os_dois(self):
+        # x = y = a: the chained assignment taints both, and y is not a false source
+        estado, _ = analisa("x = y = a;")
+        self.assertEqual(fontes(estado, "x", "A"), {("a", 1)})
+        self.assertEqual(fontes(estado, "y", "A"), {("a", 1)})
+
 
 # ----- order -----
 
