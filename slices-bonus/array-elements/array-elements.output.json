@@ -1,0 +1,8 @@
+[
+  {
+    "vulnerability": "ARRAY_1",
+    "source": ["readLine", 1],
+    "sink": ["log", 3],
+    "flows": [["explicit", []]]
+  }
+]

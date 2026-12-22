@@ -30,6 +30,8 @@ def eval_expr(node, policy, mlg, vulns, pc):
         return _call(node, policy, mlg, vulns, pc)
     if kind == "MemberExpression":
         return _member(node, policy, mlg, vulns, pc)
+    if kind == "ArrayExpression":
+        return _array(node, policy, mlg, vulns, pc)
     return MultiLabel()
 
 
@@ -80,24 +82,43 @@ def _member(node, policy, mlg, vulns, pc):
     - if only a prefix was assigned (e.g. x = c(); y = x.length): the value comes
       from that prefix, plus the pattern sources that match the full name;
     - if the object has no name (e.g. f(x).value): the value comes from the
-      object, plus the pattern sources that match the known segments."""
+      object, plus the pattern sources that match the known segments;
+    - in a[i], reads the whole array "a", plus the label of i, because i chooses
+      which value is read."""
     from member import full_name, is_nameless
-    try:
-        nome = full_name(node)
-    except NotImplementedError:                   # a[i]: out of subset, not tracked
-        return MultiLabel()
+    nome = full_name(node)
+    posicoes = eval_positions(node, policy, mlg, vulns, pc)
     linha = node["loc"]["start"]["line"]
     if is_nameless(nome):
         ml = eval_expr(node["object"], policy, mlg, vulns, pc)
     else:
         prefixo = _prefixo_atribuido(nome, mlg)
         if prefixo is None or prefixo == nome:
-            return _identifier({"name": nome, "loc": node["loc"]}, policy, mlg)
+            ml = _identifier({"name": nome, "loc": node["loc"]}, policy, mlg)
+            return ml.combine(posicoes)
         ml = mlg.get(prefixo).copy()
     for p, nomes in policy.sources_matching(nome).items():
         for n in nomes:
             ml.add_source([p], n, linha)
-    return ml
+    return ml.combine(posicoes)
+
+
+def eval_positions(node, policy, mlg, vulns, pc):
+    """The label of the expressions between [] in a member: the i of a[i]."""
+    from member import positions
+    r = MultiLabel()
+    for posicao in positions(node):
+        r = r.combine(eval_expr(posicao, policy, mlg, vulns, pc))
+    return r
+
+
+def _array(node, policy, mlg, vulns, pc):
+    """[x, y]: joins the labels of all the elements (node["elements"])."""
+    r = MultiLabel()
+    for elemento in node["elements"]:
+        if elemento is not None:                  # [x, , y] has an empty position
+            r = r.combine(eval_expr(elemento, policy, mlg, vulns, pc))
+    return r
 
 
 def _prefixo_atribuido(nome, mlg):
@@ -184,15 +205,16 @@ def _objeto(obj, policy, mlg, vulns, pc):
     If the object, or a prefix of it, was assigned, the result carries its label
     (x = c(); y = x.trim() -> y comes from c). The pattern sources matching the
     method name come from step 3 of _call."""
-    if obj["type"] in ("Identifier", "MemberExpression") and not obj.get("computed"):
+    if obj["type"] in ("Identifier", "MemberExpression"):
         from member import full_name, is_nameless
         nome = full_name(obj)
-        if is_nameless(nome):                     # f().a, a[i].b
+        if is_nameless(nome):                     # f().a
             return eval_expr(obj, policy, mlg, vulns, pc)
+        posicoes = eval_positions(obj, policy, mlg, vulns, pc)
         prefixo = _prefixo_atribuido(nome, mlg)
         if prefixo is None:
-            return MultiLabel()
-        return mlg.get(prefixo).copy()
+            return posicoes
+        return mlg.get(prefixo).combine(posicoes)
     return eval_expr(obj, policy, mlg, vulns, pc)  # e.g. f(x).trim()
 
 
@@ -200,9 +222,10 @@ def _nome_callee(callee):
     """The full name of the called function: "alert" or "document.write"."""
     if callee["type"] == "Identifier":
         return callee["name"]
-    if callee["type"] == "MemberExpression" and not callee["computed"]:
-        from member import full_name
-        return full_name(callee)
+    if callee["type"] == "MemberExpression":
+        from member import field_name, full_name
+        if field_name(callee) is not None:        # a.m() or a["m"]()
+            return full_name(callee)
     return None                                   # callee out of subset (e.g. arr[0]())
 
 

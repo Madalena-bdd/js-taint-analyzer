@@ -1,0 +1,14 @@
+[
+  {
+    "vulnerability": "STRING_1",
+    "source": ["document.URL", 1],
+    "sink": ["document.write", 2],
+    "flows": [["explicit", []]]
+  },
+  {
+    "vulnerability": "STRING_2",
+    "source": ["document.URL", 1],
+    "sink": ["innerHTML", 3],
+    "flows": [["explicit", []]]
+  }
+]

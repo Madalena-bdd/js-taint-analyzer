@@ -11,8 +11,8 @@
 Returns the MultiLabelling after the statement. Does not change the given mlg.
 """
 
-from eval_expr import eval_expr
-from member import full_name, is_nameless
+from eval_expr import _prefixo_atribuido, eval_expr, eval_positions
+from member import full_name, is_nameless, positions
 from multilabel import MultiLabel
 
 
@@ -88,7 +88,7 @@ def _assignment(expr, policy, mlg, vulns, pc):
         mlg = _assignment(direita, policy, mlg, vulns, pc)
         nome_direita = _nome_do_alvo(direita["left"])
         valor = mlg.get(nome_direita) if nome_direita is not None else None
-        if valor is None:                           # b is not in the state (f().x, a[i])
+        if valor is None or positions(direita["left"]):   # b has no exact state (f().x, a[i])
             while direita["type"] == "AssignmentExpression":
                 direita = direita["right"]
             valor = eval_expr(direita, policy, mlg, vulns, pc)
@@ -100,8 +100,10 @@ def _assignment(expr, policy, mlg, vulns, pc):
     valor = valor.combine(pc)                     # implicit flow
 
     nome = _nome_do_alvo(alvo)
-    if nome is None:                              # target out of subset (a[i]): not tracked
+    if nome is None:                              # target out of subset: not tracked
         return mlg.copy()
+    # a[i] = e: whoever controls i chooses what changes in a
+    valor = valor.combine(eval_positions(alvo, policy, mlg, vulns, pc))
     linha = alvo["loc"]["start"]["line"]
     _verifica_sink(nome, linha, valor, policy, vulns)
     if is_nameless(nome):                         # f().x = e: we don't know which object
@@ -109,17 +111,33 @@ def _assignment(expr, policy, mlg, vulns, pc):
         return mlg.copy()
 
     estado = mlg.copy()
-    estado.set(nome, valor)
+    if positions(alvo):                           # a[i] = e: the other elements stay
+        _junta(nome, valor, estado)
+    else:
+        estado.set(nome, valor)
     return estado
+
+
+def _junta(nome, valor, estado):
+    """Joins `valor` to what `nome` already had, instead of replacing it.
+    If `nome` may be uninstantiated, it stays that way: a[0] = 1 does not assign
+    the other elements of a."""
+    prefixo = _prefixo_atribuido(nome, estado)
+    talvez = prefixo is None or estado.may_be_uninstantiated(prefixo)
+    if prefixo is not None:
+        valor = valor.combine(estado.get(prefixo))
+    estado.map[nome] = valor                      # not set(): the fields of a stay too
+    if talvez:
+        estado.maybe.add(nome)
 
 
 def _nome_do_alvo(alvo):
     """The target's full name: "x" or "div.innerHTML"."""
     if alvo["type"] == "Identifier":
         return alvo["name"]
-    if alvo["type"] == "MemberExpression" and not alvo["computed"]:
+    if alvo["type"] == "MemberExpression":
         return full_name(alvo)
-    return None                                   # target out of subset (e.g. a[i])
+    return None                                   # target out of subset (e.g. [a, b] = e)
 
 
 def _verifica_sink(nome, linha, valor, policy, vulns):

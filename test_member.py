@@ -55,9 +55,15 @@ class TestFullName(unittest.TestCase):
     def test_this(self):
         self.assertEqual(full_name(expressao("this.x;")), "this.x")
 
-    def test_parenteses_retos_nao_tratado(self):
+    def test_brackets(self):
+        self.assertEqual(full_name(expressao("a[i];")), "a")
+        self.assertEqual(full_name(expressao("a[0].b;")), "a.b")
+        self.assertEqual(full_name(expressao('a["b"];')), "a.b")
+        self.assertEqual(full_name(expressao('a["b.c"];')), "a")
+
+    def test_no_name(self):
         with self.assertRaises(NotImplementedError):
-            full_name(expressao("a[i];"))
+            full_name(expressao("f();"))
 
 
 class TestLerCampo(unittest.TestCase):
@@ -178,6 +184,80 @@ class TestAssigningTheObject(unittest.TestCase):
         # xy.f is not a field of x
         r = analisa('xy.f = c();\nx = "";\ne(xy.f);', padrao(["c"], ["e"]))
         self.assertEqual(r, {("c", 1, "e", 3)})
+
+
+class TestBrackets(unittest.TestCase):
+    def test_read_an_element_of_a_tainted_array(self):
+        r = analisa("a = c();\ne(a[0]);", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 2)})
+
+    def test_array_joins_its_elements(self):
+        r = analisa("a = [1, , c()];\ne(a);", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 2)})
+
+    def test_write_taints_the_array(self):
+        r = analisa("a = [];\na[0] = c();\ne(a[1]);", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 3)})
+
+    def test_clean_write_does_not_clean_the_other_elements(self):
+        r = analisa('a = c();\na[0] = "";\ne(a[1]);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 3)})
+
+    def test_clean_write_to_a_field_of_an_element(self):
+        # els[0].x and els[1].x are different fields
+        r = analisa('els = c();\nels[0].x = "";\ne(els[1].x);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 3)})
+
+    def test_clean_write_does_not_clean_the_fields(self):
+        r = analisa('a.f = c();\na[0] = "";\ne(a.f);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 3)})
+
+    def test_assigning_the_whole_array_cleans_it(self):
+        r = analisa("a = c();\na = [];\ne(a[0]);", padrao(["c"], ["e"]))
+        self.assertEqual(r, set())
+
+    def test_array_never_assigned_is_still_a_default_source(self):
+        r = analisa("a[0] = 1;\ne(a[1]);", padrao([], ["e"]))
+        self.assertEqual(r, {("a", 2, "e", 2)})
+
+    def test_position_flows_to_the_value_read(self):
+        r = analisa("a = [1, 2];\ne(a[c()]);", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 2)})
+
+    def test_position_flows_to_the_array_written(self):
+        r = analisa("a = [];\na[c()] = 1;\ne(a);", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 3)})
+
+    def test_string_is_the_same_field_as_the_dot(self):
+        r = analisa('o = {};\no["f"] = c();\ne(o.f);\no["f"] = "";\ne(o.f);',
+                    padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 3)})
+
+    def test_string_matches_source_and_sinks(self):
+        r = analisa('x = document["URL"];\ndocument["write"](x);\nel["innerHTML"] = x;',
+                    padrao(["document.URL"], ["document.write", "innerHTML"]))
+        self.assertEqual(r, {("document.URL", 1, "document.write", 2),
+                             ("document.URL", 1, "innerHTML", 3)})
+
+    def test_field_sink_of_an_element(self):
+        r = analisa("els[0].innerHTML = c();", padrao(["c"], ["innerHTML"]))
+        self.assertEqual(r, {("c", 1, "innerHTML", 1)})
+
+    def test_method_of_an_element(self):
+        r = analisa("a = [c()];\ne(a[0].trim());", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 2)})
+
+    def test_sinks_inside_brackets_are_checked(self):
+        r = analisa("a = [];\na[e(c())] = 1;", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 2)})
+
+    def test_brackets_on_a_nameless_object(self):
+        r = analisa("e(f(c())[0]);\nf()[0] = 1;", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 1)})
+
+    def test_chained_assignment_does_not_read_the_old_array(self):
+        r = analisa("a = c();\nb = a[0] = 1;\ne(b);", padrao(["c"], ["e"]))
+        self.assertEqual(r, set())
 
 
 if __name__ == "__main__":

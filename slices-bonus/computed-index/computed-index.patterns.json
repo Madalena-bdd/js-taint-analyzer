@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "INDEX",
+    "sources": ["readLine"],
+    "sanitizers": ["escape"],
+    "sinks": ["log"],
+    "implicit": "no"
+  }
+]
