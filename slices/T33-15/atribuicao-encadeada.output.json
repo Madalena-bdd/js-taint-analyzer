@@ -1,0 +1,14 @@
+[
+  {
+    "vulnerability": "CHAIN_1",
+    "source": ["source", 1],
+    "sink": ["sink", 2],
+    "flows": [["explicit", []]]
+  },
+  {
+    "vulnerability": "CHAIN_2",
+    "source": ["source", 1],
+    "sink": ["sink", 3],
+    "flows": [["explicit", []]]
+  }
+]
