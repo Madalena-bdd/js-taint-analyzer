@@ -280,5 +280,41 @@ class TestFieldAssignedInOneBranch(unittest.TestCase):
         self.assertEqual(r, {("x.f", 2, "e", 2)})
 
 
+class TestObjectCarriesItsFields(unittest.TestCase):
+    """Whoever receives the object also receives its fields."""
+
+    def test_object_with_a_tainted_field(self):
+        r = analisa('o = "";\no.f = c();\ne(o);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 3)})
+
+    def test_object_never_assigned(self):
+        r = analisa("o.f = c();\ne(o);", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 2), ("o", 2, "e", 2)})
+
+    def test_nested_fields(self):
+        r = analisa('o = "";\no.a.b = c();\ne(o);\ne(o.a);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 3), ("c", 2, "e", 4)})
+
+    def test_copy_of_the_object(self):
+        r = analisa('o = "";\no.f = c();\np = o;\ne(p.f);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 4)})
+
+    def test_other_field_is_not_tainted(self):
+        r = analisa('o = "";\no.f = c();\ne(o.g);', padrao(["c"], ["e"]))
+        self.assertEqual(r, set())
+
+    def test_cleaned_field(self):
+        r = analisa('o = "";\no.f = c();\no.f = "";\ne(o);', padrao(["c"], ["e"]))
+        self.assertEqual(r, set())
+
+    def test_only_whole_segments(self):
+        r = analisa('o = "";\nox.f = c();\ne(o);', padrao(["c"], ["e"]))
+        self.assertEqual(r, set())
+
+    def test_unknown_position_may_be_any_field(self):
+        r = analisa('o = "";\nk = "f";\no.f = c();\ne(o[k]);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 3, "e", 4)})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -18,7 +18,7 @@ class MultiLabelling:
         """Assigns the MultiLabel to the variable, replacing whatever was there.
         Stores a copy, so the variable is not tied to the object it received.
         The fields of the variable are replaced too: after x = e, x.f comes from e."""
-        for n in [name] + [n for n in self.map if n.startswith(name + ".")]:
+        for n in [name] + self.fields(name):
             self.map[n] = multilabel.copy()
             self.maybe.discard(n)
 
@@ -30,6 +30,10 @@ class MultiLabelling:
         for n, m in self.map.items():
             r.map[n] = m.copy()
         return r
+
+    def fields(self, name):
+        """The names of the assigned fields of `name`: "x" -> ["x.f", "x.g.h"]."""
+        return [n for n in self.map if n.startswith(name + ".")]
 
     def assigned_prefix(self, name):
         """The longest prefix of `name` already assigned, or None.

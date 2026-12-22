@@ -48,6 +48,7 @@ def _identifier(node, policy, mlg):
     - Never assigned: it is a default source, in all patterns. For each pattern,
       if the name matches sources of that pattern, each is reported by the
       pattern name; otherwise, by the variable's full name.
+    In both cases it carries the labels of its fields: o.f = c(); e(o) -> c.
     The source has the line where the variable is read: node["loc"]["start"]["line"].
     """
     name = node["name"]
@@ -64,13 +65,21 @@ def _identifier(node, policy, mlg):
                 nomes = matches.get(p) or [name]
                 for n in nomes:
                     ml.add_source([p], n, line)
-        return ml                      # the label the variable already has
+        return ml.combine(_campos(name, mlg))   # the label the variable already has
     ml = MultiLabel()
     for p in policy.pattern_names():             # in all patterns
         nomes = matches.get(p) or [name]
         for n in nomes:
             ml.add_source([p], n, line)
-    return ml
+    return ml.combine(_campos(name, mlg))
+
+
+def _campos(name, mlg):
+    """Joins the labels of the assigned fields of `name`."""
+    r = MultiLabel()
+    for campo in mlg.fields(name):
+        r = r.combine(mlg.get(campo))
+    return r
 
 
 def _member(node, policy, mlg, vulns, pc):
@@ -96,7 +105,7 @@ def _member(node, policy, mlg, vulns, pc):
         if prefixo is None or prefixo == nome:
             ml = _identifier({"name": nome, "loc": node["loc"]}, policy, mlg)
             return ml.combine(posicoes)
-        ml = mlg.get(prefixo).copy()
+        ml = mlg.get(prefixo).combine(_campos(nome, mlg))
     for p, nomes in policy.sources_matching(nome).items():
         for n in nomes:
             ml.add_source([p], n, linha)
