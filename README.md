@@ -8,6 +8,8 @@ Python tool that analyses a JavaScript *slice* and, given a set of vulnerability
 - `esprima` 4.0.1 (no other module beyond the standard library)
 
 ```
+python3 -m venv .venv
+source .venv/bin/activate
 pip install esprima==4.0.1
 ```
 
@@ -37,11 +39,34 @@ This also runs the tool on every slice of `slices-official/`, `slices/` and `sli
 python3 -m unittest test_slices
 ```
 
-To compare the output of one slice with the expected one:
+To run only one test file, class or test:
 
 ```
-python3 slices/validate.py -o output/<slice>.output.json -t <folder>/<slice>.output.json
+python3 -m unittest test_policy
+python3 -m unittest test_policy.TestCasa
+python3 -m unittest -k while
 ```
+
+To compare the output of one slice with the expected one (look for `MISSING FLOWS` and `WRONG FLOWS`):
+
+```
+python3 js_analyser.py slices/T33-12/binario.js slices/T33-12/binario.patterns.json
+python3 slices/validate.py -o output/binario.output.json -t slices/T33-12/binario.output.json
+```
+
+## Adding a new construct
+
+1. Add a slice in `slices-bonus/<name>/` (`<name>.js`, `<name>.patterns.json`, `<name>.output.json`). `test_slices.py` finds it without any change, and it should fail.
+2. See the AST, to know the type of the node and the names of its parts:
+
+   ```
+   python3 -c 'import esprima; print(esprima.parseScript(open("slices-bonus/for/for.js").read()))'
+   ```
+
+3. If it has a value it is an expression (`eval_expr.py`); otherwise, it is a statement (`eval_stmt.py`). Add an `if kind == ...` to the dispatcher and a `_name` function, starting from the most similar one.
+4. Run `python3 -m unittest` again.
+
+To find these places in the code: `grep -n "goes here\|not handled" *.py`
 
 ## How it works
 
@@ -57,7 +82,7 @@ python3 slices/validate.py -o output/<slice>.output.json -t <folder>/<slice>.out
 - `MultiLabelling`: the analysis state, for each variable its `MultiLabel`.
 - `pc`: the `MultiLabel` of the surrounding `if`/`while` conditions, used in implicit flows (only in patterns with `"implicit": "yes"`).
 
-The operations return new objects; they do not change the ones they receive.
+The operations of `Label` and `MultiLabel` return new objects. `exec_stmt` returns a new state; inside a statement, `assign` changes that copy in place, so that `f(x = e)` also updates `x`.
 
 ## Project structure
 
@@ -102,3 +127,34 @@ The operations return new objects; they do not change the ones they receive.
 - A variable that may not have been assigned is treated as a default source (possible false positives).
 - The tool does not evaluate whether a sanitizer is adequate: the flow is still reported, with the list of sanitizers.
 - An assignment inside `&&`, `||` or `?:` changes the state (`c && (x = src())`), but without the implicit flow of `c` (possible false negatives).
+
+## Organisation
+
+The work was divided into issues on a shared board, each one with one person responsible. Each issue has its own branch, `i<number>-<name>` (e.g. `i10-while`), merged into `main` with a merge request. Fixes found later went in new branches, and may touch files of other issues.
+
+| Issue | What | Responsible |
+|---|---|---|
+| #01 | `Label`, `MultiLabel`, `MultiLabelling` | Mariana Antunes |
+| #02 | Expressions: literal, identifier, unary, binary | Mariana Antunes |
+| #03, #04 | `Policy`: name matching, sinks with `args`, `implicit` | Madalena Bordadágua |
+| #05 | `Vulnerabilities`: flows and output | Madalena Bordadágua |
+| #06 | `MemberExpression` | Madalena Bordadágua |
+| #07 | `CallExpression` | Madalena Martins |
+| #08 | `AssignmentExpression` | Madalena Martins |
+| #09, #10 | Statements: block, `if`, `while` (fixed point) | Madalena Martins |
+| #11 | Implicit flows (`pc`) | Madalena Martins |
+| #12 | `js_analyser.py` (command line) | Mariana Antunes |
+| #13 | End-to-end tests (`test_slices.py`) | Madalena Bordadágua |
+| #14 | Slices for expressions (T33-12..14) and bonus | Mariana Antunes |
+| #15, #20 | Bonus: `&&`, `\|\|` and `?:` | Mariana Antunes |
+| #18 | Slices for names, fields and sanitizers (T33-16..19) | Madalena Bordadágua |
+| #19 | Slices for `if`, `while`, implicit flows, sanitizers and assignments (T33-01..11, T33-15) | Madalena Martins |
+| #21 | Bonus: `a[i]` and arrays | Madalena Bordadágua |
+| #22 | Bonus: `for` and `do-while` | Madalena Martins |
+
+To see the history of the project:
+
+```
+git log --oneline --graph      # commits and branches
+git log --oneline -- policy.py # commits that changed one file
+```
