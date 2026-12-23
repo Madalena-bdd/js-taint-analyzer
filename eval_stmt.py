@@ -46,19 +46,17 @@ def _block(node, policy, mlg, vulns, pc):
 
 def _expression(node, policy, mlg, vulns, pc):
     """f(x); or x = y; (the expression is in node["expression"]).
-    - Assignment: changes the state.
-    - Anything else: the state stays the same, but it is still evaluated,
-      because there may be a sink inside."""
-    expr = node["expression"]
-    if expr["type"] == "AssignmentExpression":
-        return _assignment(expr, policy, mlg, vulns, pc)
-    eval_expr(expr, policy, mlg, vulns, pc)
-    return mlg.copy()
+    The state only changes if there is an assignment, but the expression is
+    always evaluated, because there may be a sink inside."""
+    estado = mlg.copy()
+    eval_expr(node["expression"], policy, estado, vulns, pc)
+    return estado
 
 
 def _if(node, policy, mlg, vulns, pc):
     """if (node["test"]) node["consequent"] else node["alternate"].
     Each branch runs from the same state and at the end the two are joined."""
+    mlg = mlg.copy()                              # if (x = e): the test may change the state
     teste = eval_expr(node["test"], policy, mlg, vulns, pc)
     # pc of the branches = outer pc (nested ifs) + this condition
     pc_dentro = pc.combine(_pc_implicito(teste, policy))
@@ -83,43 +81,31 @@ def _pc_implicito(teste, policy):
     return r
 
 
-def _assignment(expr, policy, mlg, vulns, pc):
+def assign(expr, policy, mlg, vulns, pc):
     """x = e, x += e, obj.field = e (expr["left"] = expr["right"]).
-    The target gets the value's label, plus the pc's."""
+    The target gets the value's label, plus the pc's. Changes mlg in place and
+    returns the label of the value: a = b = e and f(x = e) use it (eval_expr)."""
     alvo = expr["left"]
-    direita = expr["right"]
-    if direita["type"] == "AssignmentExpression":   # a = b = e: do b = e first
-        mlg = _assignment(direita, policy, mlg, vulns, pc)
-        nome_direita = _nome_do_alvo(direita["left"])
-        valor = mlg.get(nome_direita) if nome_direita is not None else None
-        if valor is None or positions(direita["left"]):   # b has no exact state (f().x, a[i])
-            while direita["type"] == "AssignmentExpression":
-                direita = direita["right"]
-            valor = eval_expr(direita, policy, mlg, vulns, pc)
-    else:
-        valor = eval_expr(direita, policy, mlg, vulns, pc)
-    if expr["operator"] != "=":                   # +=, -=, ...: the old value stays   
+    antigo = MultiLabel()
+    if expr["operator"] != "=":                   # +=, -=, ...: the old value stays
         antigo = eval_expr(alvo, policy, mlg, vulns, pc)
-        valor = valor.combine(antigo)
-    valor = valor.combine(pc)                     # implicit flow
+    valor = antigo.combine(eval_expr(expr["right"], policy, mlg, vulns, pc))
 
     nome = _nome_do_alvo(alvo)
     if nome is None:                              # target out of subset: not tracked
-        return mlg.copy()
+        return valor
     # a[i] = e: whoever controls i chooses what changes in a
-    valor = valor.combine(eval_positions(alvo, policy, mlg, vulns, pc))
+    guardado = valor.combine(eval_positions(alvo, policy, mlg, vulns, pc))
+    guardado = guardado.combine(pc)               # implicit flow
     linha = alvo["loc"]["start"]["line"]
-    _verifica_sink(nome, linha, valor, policy, vulns)
+    _verifica_sink(nome, linha, guardado, policy, vulns)
     if is_nameless(nome):                         # f().x = e: we don't know which object
         eval_expr(alvo["object"], policy, mlg, vulns, pc)   # there may be a sink inside
-        return mlg.copy()
-
-    estado = mlg.copy()
-    if positions(alvo):                           # a[i] = e: the other elements stay
-        _junta(nome, valor, estado)
+    elif positions(alvo):                         # a[i] = e: the other elements stay
+        _junta(nome, guardado, mlg)
     else:
-        estado.set(nome, valor)                   # x = "": the old label is lost (x is clean)
-    return estado
+        mlg.set(nome, guardado)                   # x = "": the old label is lost (x is clean)
+    return valor
 
 
 def _junta(nome, valor, estado):
@@ -159,27 +145,29 @@ def _verifica_sink(nome, linha, valor, policy, vulns):
 
 def _while(node, policy, mlg, vulns, pc):
     """while (node["test"]) node["body"].
-    Repeats the body analysis until the state stops changing (fixed point).
-    The final state includes the case where the body never runs."""
-    estado = mlg.copy()
+    Repeats the analysis until the state before the test stops changing (fixed point).
+    The loop always ends right after a test, so that is the state returned; it
+    includes the case where the body never runs."""
+    entrada = mlg.copy()
     # always ends: labels only grow, and sources and sanitizers are finite
     while True:
         # the test is evaluated again: the body may have changed its variables
+        estado = entrada.copy()                   # while (x = e): the test may change the state
         teste = eval_expr(node["test"], policy, estado, vulns, pc)
         pc_dentro = pc.combine(_pc_implicito(teste, policy))
 
         estado_corpo = exec_stmt(node["body"], policy, estado, vulns, pc_dentro)
-        proximo = estado.combine(estado_corpo)     # join: 0 iterations or more
+        proxima = entrada.combine(estado_corpo)   # join: 0 iterations or more
 
-        if _estados_iguais(estado, proximo):        # no longer changes: fixed point
-            return proximo
-        estado = proximo
+        if _estados_iguais(entrada, proxima):     # no longer changes: fixed point
+            return estado
+        entrada = proxima
 
 
 def _estados_iguais(a, b):
     """True if the two MultiLabelling have the same variables with the same
     labels. Used to know when the while has stabilized."""
-    if set(a.map) != set(b.map):
+    if set(a.map) != set(b.map) or a.maybe != b.maybe:
         return False
     for nome in a.map:
         labels_a = a.get(nome).labels

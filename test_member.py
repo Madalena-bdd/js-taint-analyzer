@@ -280,6 +280,22 @@ class TestFieldAssignedInOneBranch(unittest.TestCase):
         self.assertEqual(r, {("x.f", 2, "e", 2)})
 
 
+class TestFieldOfAMaybeAssignedObject(unittest.TestCase):
+    """If x may not have been assigned, x.f may not have been either."""
+
+    def test_field_is_also_a_default_source(self):
+        r = analisa("if (1) { x = c(); }\ne(x.f);", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 2), ("x.f", 2, "e", 2)})
+
+    def test_reported_by_the_pattern_name(self):
+        r = analisa("if (1) { x = 1; }\ne(x.f);", padrao(["f"], ["e"]))
+        self.assertEqual(r, {("f", 2, "e", 2)})
+
+    def test_assigned_in_both_branches(self):
+        r = analisa("if (1) { x = c(); } else { x = 1; }\ne(x.f);", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 2)})
+
+
 class TestObjectCarriesItsFields(unittest.TestCase):
     """Whoever receives the object also receives its fields."""
 
