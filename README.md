@@ -31,7 +31,13 @@ python3 ./js_analyser.py slices/T33-12/binario.js slices/T33-12/binario.patterns
 python3 -m unittest
 ```
 
-To compare the output with the expected one:
+This also runs the tool on every slice of `slices-official/`, `slices/` and `slices-bonus/` (`test_slices.py`). To run only those:
+
+```
+python3 -m unittest test_slices
+```
+
+To compare the output of one slice with the expected one:
 
 ```
 python3 slices/validate.py -o output/<slice>.output.json -t <folder>/<slice>.output.json
@@ -65,6 +71,8 @@ The operations return new objects; they do not change the ones they receive.
 | `label.py`, `multilabel.py`, `multilabelling.py` | Data structures |
 | `vulnerabilities.py` | Joins the flows and generates the output |
 | `test_*.py` | Unit tests |
+| `test_slices.py` | End-to-end tests: runs the tool on all the slices |
+| `slices-official/` | Slices given with the project specification |
 | `slices/` | Community tests (`T33-NN`) and `validate.py` |
 | `slices-bonus/` | Tests for the extra constructs |
 
