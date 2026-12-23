@@ -235,11 +235,12 @@ def _objeto(obj, policy, mlg, vulns, pc):
         nome = full_name(obj)
         if is_nameless(nome):                     # f().a
             return eval_expr(obj, policy, mlg, vulns, pc)
-        posicoes = eval_positions(obj, policy, mlg, vulns, pc)
+        # the method may use any field of the object: x.f = c(); y = x.m() -> y comes from c
+        ml = eval_positions(obj, policy, mlg, vulns, pc).combine(_campos(nome, mlg))
         prefixo = mlg.assigned_prefix(nome)
         if prefixo is None:                       # lib.sanitize(a): lib is not a source
-            return posicoes
-        return mlg.get(prefixo).combine(posicoes)
+            return ml
+        return mlg.get(prefixo).combine(ml)
     return eval_expr(obj, policy, mlg, vulns, pc)  # e.g. f(x).trim()
 
 
