@@ -331,6 +331,29 @@ class TestObjectCarriesItsFields(unittest.TestCase):
         r = analisa('o = "";\nk = "f";\no.f = c();\ne(o[k]);', padrao(["c"], ["e"]))
         self.assertEqual(r, {("c", 3, "e", 4)})
 
+    def test_method_of_the_object(self):
+        # the method may use any field of its object
+        r = analisa('o = "";\no.f = c();\ny = o.m();\ne(y);', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 4)})
+
+    def test_method_of_a_field(self):
+        r = analisa('o.a = "";\no.a.f = c();\ne(o.a.m());', padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 2, "e", 3)})
+
+    def test_method_of_an_object_never_assigned(self):
+        # comes from the field, but o itself is not a source (official slice 12)
+        r = analisa("o.f = c();\ne(o.m());", padrao(["c"], ["e"]))
+        self.assertEqual(r, {("c", 1, "e", 2)})
+
+    def test_method_of_another_field_is_not_tainted(self):
+        r = analisa('o.a = "";\no.b = c();\ne(o.a.m());', padrao(["c"], ["e"]))
+        self.assertEqual(r, set())
+
+    def test_tainted_field_does_not_taint_the_sink_method(self):
+        # only the arguments of a sink are sensitive, not its object
+        r = analisa('o.f = c();\no.e("x");', padrao(["c"], ["e"]))
+        self.assertEqual(r, set())
+
 
 if __name__ == "__main__":
     unittest.main()
