@@ -8,6 +8,8 @@ Structure:  source -> set of flows
 
 class Label:
     def __init__(self):
+        # To keep more information in each flow, change the pair (is_implicit, sanitizers)
+        # in add_source, add_sanitizer and mark_implicit, and in vulnerabilities.py (_fluxo_para_json)
         self.sources = {}  # source -> set of flows
 
     def add_source(self, name, line):

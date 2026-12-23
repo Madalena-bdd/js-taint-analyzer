@@ -27,6 +27,8 @@ def casa(nome_completo, nome_padrao):
     """True if nome_padrao appears in nome_completo as a sequence of whole
     segments. E.g. "document.write" matches "window.document.write", but not
     "w.write" nor "write"."""
+    # To change how names match, change only this function
+    # (e.g. to ignore upper/lower case: nome_completo.lower() and nome_padrao.lower())
     completo = nome_completo.split(".")   # "a.b.c" -> ["a", "b", "c"]
     procura = nome_padrao.split(".")
     n = len(procura)
@@ -73,6 +75,7 @@ class Policy:
         for padrao, p in self.padroes.items():
             encontrados = []
             for sink in p.get("sinks", []):
+                # To change the format of the sinks in the JSON: here
                 if isinstance(sink, str):         # "document.write"
                     nome, args = sink, None
                 else:                             # {"name": "setAttribute", "args": [1]}
@@ -85,6 +88,7 @@ class Policy:
 
     def is_implicit(self, padrao):
         """True if the pattern wants implicit flows ("implicit": "yes")."""
+        # To turn implicit flows on (or off) in all the patterns: return True (or False)
         return self.padroes[padrao].get("implicit") == "yes"
 
     def _casam(self, tipo, nome_completo):

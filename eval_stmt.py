@@ -74,6 +74,8 @@ def _if(node, policy, mlg, vulns, pc):
 def _pc_implicito(teste, policy):
     """The part of the condition's label that goes into the pc: only the
     patterns with implicit = yes, with the flows marked as implicit."""
+    # To change the implicit flows of if, while, for and ?: change only this function
+    # (e.g. to ignore them: return MultiLabel())
     r = MultiLabel()
     for padrao, label in teste.labels.items():
         if policy.is_implicit(padrao):
@@ -104,6 +106,8 @@ def assign(expr, policy, mlg, vulns, pc):
     elif positions(alvo):                         # a[i] = e: the other elements stay
         _junta(nome, guardado, mlg)
     else:
+        # To keep the old value too (x = "" would not clean x), join it to guardado:
+        # guardado.combine(mlg.get(nome) or MultiLabel())
         mlg.set(nome, guardado)                   # x = "": the old label is lost (x is clean)
     return valor
 
@@ -133,6 +137,7 @@ def _nome_do_alvo(alvo):
 def _verifica_sink(nome, linha, valor, policy, vulns):
     """If `nome` is a sink of some pattern, records in vulns each flow of the
     value in that pattern. For variables and fields the sink's args don't count."""
+    # To change when an assignment is a vulnerability: here (for calls, see eval_expr.py)
     for padrao, sinks in policy.sinks_matching(nome).items():
         label = valor.labels.get(padrao)
         if label is None:                         # nothing tainted in this pattern
@@ -150,6 +155,7 @@ def _while(node, policy, mlg, vulns, pc):
     includes the case where the body never runs."""
     entrada = mlg.copy()
     # always ends: labels only grow, and sources and sanitizers are finite
+    # To limit the number of iterations: for _ in range(n), and return entrada after it (may miss flows)
     while True:
         # the test is evaluated again: the body may have changed its variables
         estado = entrada.copy()                   # while (x = e): the test may change the state

@@ -24,6 +24,7 @@ def output_path(slice_path):
 def parse_args(argv):
     """Validates the command-line arguments: exactly <slice>.js and <patterns>.json.
     Returns (slice path, patterns path)."""
+    # To accept another argument: change this check and the return, and main
     if len(argv) != 3:
         sys.exit("uso: python3 js_analyser.py <slice>.js <patterns>.json")
     return (argv[1], argv[2])

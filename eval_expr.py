@@ -75,6 +75,7 @@ def _identifier(node, policy, mlg):
                 for n in nomes:
                     ml.add_source([p], n, line)
         return ml.combine(_campos(name, mlg))   # the label the variable already has
+    # To stop treating never-assigned variables as sources: matches.get(p, []) here and above
     ml = MultiLabel()
     for p in policy.pattern_names():             # in all patterns
         nomes = matches.get(p) or [name]
@@ -195,6 +196,7 @@ def _call(node, policy, mlg, vulns, pc):
     args = [eval_expr(a, policy, mlg, vulns, pc) for a in node["arguments"]]
 
     # 2. result: join the object and all arguments
+    # To change what a function returns (now, everything it receives): here
     for etiqueta in args:
         resultado = resultado.combine(etiqueta)
 
@@ -210,6 +212,7 @@ def _call(node, policy, mlg, vulns, pc):
     _verifica_sink(nome, linha, args, pc, policy, vulns)
 
     # 5. if a sanitizer, mark the result (the pc also passes through the sanitizer)
+    # To make a sanitizer clean the value: remove the label of these patterns, instead of add_sanitizer
     sanitizadores = policy.sanitizers_matching(nome)
     if sanitizadores:
         resultado = resultado.combine(pc)
@@ -254,6 +257,7 @@ def _nome_callee(callee):
 def _verifica_sink(nome, linha, args, pc, policy, vulns):
     """If `nome` is a sink of some pattern, joins the sensitive arguments'
     labels with the pc and records the illegal flows."""
+    # To change when a call is a vulnerability: here (for x = e and a.b = e, see eval_stmt.py)
     for padrao, sinks in policy.sinks_matching(nome).items():
         for sink_nome, posicoes in sinks:
             if posicoes is None:                  # all arguments are sensitive

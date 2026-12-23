@@ -66,7 +66,11 @@ python3 slices/validate.py -o output/binario.output.json -t slices/T33-12/binari
 3. If it has a value it is an expression (`eval_expr.py`); otherwise, it is a statement (`eval_stmt.py`). Add an `if kind == ...` to the dispatcher and a `_name` function, starting from the most similar one.
 4. Run `python3 -m unittest` again.
 
-To find these places in the code: `grep -n "goes here\|not handled" *.py`
+To find the places in the code that are more likely to change:
+
+```
+grep -n "# To \|goes here\|not handled" *.py
+```
 
 ## How it works
 

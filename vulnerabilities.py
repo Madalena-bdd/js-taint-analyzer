@@ -25,6 +25,7 @@ class Vulnerabilities:
 
     def add(self, padrao, fonte, sink, fluxo):
         """Records an illegal flow from `fonte` to `sink` in pattern `padrao`."""
+        # To change what is reported (e.g. ignore the sanitized flows: if fluxo[1]: return): here
         chave = (padrao, tuple(fonte), tuple(sink))
         self.registos.setdefault(chave, set()).add(fluxo)
 
@@ -49,6 +50,7 @@ class Vulnerabilities:
 
 def _fluxo_para_json(fluxo):
     """(True, frozenset({("s", 3)}))  ->  ["implicit", [["s", 3]]]"""
+    # To change how each flow is written in the output: here
     implicito, sanitizadores = fluxo
     tipo = "implicit" if implicito else "explicit"
     # sorted() turns the frozenset into a list: JSON has no sets
