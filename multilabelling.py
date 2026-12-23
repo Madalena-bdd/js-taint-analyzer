@@ -22,6 +22,11 @@ class MultiLabelling:
             self.map[n] = multilabel.copy()
             self.maybe.discard(n)
 
+    def update(self, other):
+        """Replaces the whole state with the one of `other`."""
+        self.map = other.map
+        self.maybe = other.maybe
+
     def copy(self):
         """Returns a new MultiLabelling, completely independent
         (deep copy: even the MultiLabels inside are copies)."""

@@ -9,6 +9,7 @@
   pc      the MultiLabel of the surrounding conditions (for sinks and implicit flows)
 
 Important rule: whatever comes from mlg.get() is only read; to change it, copy it first.
+The state (mlg) only changes, in place, if there is an assignment inside: f(x = e).
 """
 
 from multilabel import MultiLabel
@@ -23,8 +24,10 @@ def eval_expr(node, policy, mlg, vulns, pc):
         return _identifier(node, policy, mlg)     # x
     if kind == "UnaryExpression":
         return _unary(node, policy, mlg, vulns, pc)  # -x, !x
-    if kind in ("BinaryExpression", "LogicalExpression"):
-        return _binary(node, policy, mlg, vulns, pc)  # x + y, x == y, x && y
+    if kind == "BinaryExpression":
+        return _binary(node, policy, mlg, vulns, pc)  # x + y, x == y
+    if kind == "LogicalExpression":
+        return _logical(node, policy, mlg, vulns, pc)  # x && y, x || y
     if kind == "ConditionalExpression":
         return _conditional(node, policy, mlg, vulns, pc)  # c ? a : b
     if kind == "CallExpression":
@@ -33,6 +36,9 @@ def eval_expr(node, policy, mlg, vulns, pc):
         return _member(node, policy, mlg, vulns, pc)  # a.b, a[i]
     if kind == "ArrayExpression":
         return _array(node, policy, mlg, vulns, pc)  # [x, y]
+    if kind == "AssignmentExpression":            # f(x = y), if (x = y)
+        from eval_stmt import assign
+        return assign(node, policy, mlg, vulns, pc)
     # not handled: x++ (UpdateExpression), {k: v} (ObjectExpression), `${x}` (TemplateLiteral)
     return MultiLabel()
 
@@ -145,13 +151,25 @@ def _binary(node, policy, mlg, vulns, pc):
     return MultiLabel.combine(left, right)
 
 
+def _logical(node, policy, mlg, vulns, pc):
+    """x && y, x || y: same as _binary, but the right side may not run, so what
+    it assigns is joined with the state without it."""
+    left = eval_expr(node["left"], policy, mlg, vulns, pc)
+    estado = mlg.copy()
+    right = eval_expr(node["right"], policy, estado, vulns, pc)
+    mlg.update(mlg.combine(estado))
+    return left.combine(right)
+
+
 def _conditional(node, policy, mlg, vulns, pc):
     """c ? a : b: joins the labels of the two possible values (node["consequent"] and node["alternate"]).
     The condition goes to the implicit part."""
     from eval_stmt import _pc_implicito
-    left = eval_expr(node["consequent"], policy, mlg, vulns, pc)
-    right = eval_expr(node["alternate"], policy, mlg, vulns, pc)
     test = eval_expr(node["test"], policy, mlg, vulns, pc)
+    estado_a, estado_b = mlg.copy(), mlg.copy()   # only one of them runs
+    left = eval_expr(node["consequent"], policy, estado_a, vulns, pc)
+    right = eval_expr(node["alternate"], policy, estado_b, vulns, pc)
+    mlg.update(estado_a.combine(estado_b))
     implicito = _pc_implicito(test, policy)       # c only chooses the value: implicit
     valores = MultiLabel.combine(left, right)
     return MultiLabel.combine(implicito, valores)
@@ -167,15 +185,15 @@ def _call(node, policy, mlg, vulns, pc):
     nome = _nome_callee(callee)
     linha = callee["loc"]["start"]["line"]
 
-    # 1. label of each argument
+    # 1. label of the object (if a method) and of each argument
+    resultado = MultiLabel()
+    if callee["type"] == "MemberExpression":
+        resultado = _objeto(callee["object"], policy, mlg, vulns, pc)
     args = [eval_expr(a, policy, mlg, vulns, pc) for a in node["arguments"]]
 
-    # 2. result: join all arguments and the object (if a method)
-    resultado = MultiLabel()
+    # 2. result: join the object and all arguments
     for etiqueta in args:
         resultado = resultado.combine(etiqueta)
-    if callee["type"] == "MemberExpression":
-        resultado = resultado.combine(_objeto(callee["object"], policy, mlg, vulns, pc))
 
     if nome is None:                              # callee with no name (arr[0]()): matches nothing
         return resultado
