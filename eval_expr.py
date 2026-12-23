@@ -13,6 +13,7 @@ The state (mlg) only changes, in place, if there is an assignment inside: f(x = 
 """
 
 from multilabel import MultiLabel
+from multilabelling import MultiLabelling
 
 
 def eval_expr(node, policy, mlg, vulns, pc):
@@ -115,6 +116,8 @@ def _member(node, policy, mlg, vulns, pc):
             return ml.combine(posicoes)
         # only a prefix assigned: x = c(); y = x.length
         ml = mlg.get(prefixo).combine(_campos(nome, mlg))
+        if mlg.may_be_uninstantiated(prefixo):    # if (c) { x = e; } then x.f: maybe a default source
+            ml = ml.combine(_identifier({"name": nome, "loc": node["loc"]}, policy, MultiLabelling()))
     for p, nomes in policy.sources_matching(nome).items():
         for n in nomes:
             ml.add_source([p], n, linha)
